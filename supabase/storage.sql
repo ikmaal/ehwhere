@@ -1,9 +1,12 @@
 -- Run in Supabase Dashboard → SQL Editor (after schema.sql)
 
-insert into storage.buckets (id, name, public)
-values ('avatars', 'avatars', true)
+-- 10 MB max per avatar (matches src/utils/profile.ts MAX_AVATAR_MB)
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('avatars', 'avatars', true, 10485760)
 on conflict (id) do update
-set public = excluded.public;
+set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit;
 
 create policy "Avatar images are publicly accessible"
   on storage.objects

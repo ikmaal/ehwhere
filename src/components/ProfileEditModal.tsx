@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Camera, User as UserIcon } from 'lucide-react'
 import { formatAuthError, getAvatarUrl, getDisplayName } from '../utils/auth'
-import { saveUserProfile } from '../utils/profile'
+import { MAX_AVATAR_BYTES, MAX_AVATAR_MB, saveUserProfile } from '../utils/profile'
 
 const defaultAvatarUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 
@@ -40,6 +40,12 @@ export function ProfileEditModal({ user, onClose, onSaved }: ProfileEditModalPro
     if (!file) return
 
     setError(null)
+
+    if (file.size > MAX_AVATAR_BYTES) {
+      setError(formatAuthError(`Image must be ${MAX_AVATAR_MB} MB or smaller.`))
+      return
+    }
+
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl)
     }

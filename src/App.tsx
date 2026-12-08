@@ -5,6 +5,7 @@ import { AppShell } from './components/AppShell'
 import { HomePage } from './pages/HomePage'
 import { OneVsOnePage } from './pages/OneVsOnePage'
 import { CreateLobbyPage } from './pages/CreateLobbyPage'
+import { JoinLobbyPage } from './pages/JoinLobbyPage'
 import { LobbyPage } from './pages/LobbyPage'
 import { LeaderboardPage } from './pages/LeaderboardPage'
 import { ProfilePage } from './pages/ProfilePage'
@@ -23,6 +24,7 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/create-lobby" element={<CreateLobbyPage />} />
+          <Route path="/join-lobby" element={<JoinLobbyPage />} />
           <Route path="/lobby" element={<LobbyPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />

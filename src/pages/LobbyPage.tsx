@@ -47,7 +47,7 @@ export function LobbyPage() {
   const [copied, setCopied] = useState(false)
 
   if (!lobby?.code) {
-    return <Navigate to="/create-lobby" replace />
+    return <Navigate to="/" replace state={{ joinLobby: true }} />
   }
 
   const { code, gameMode, rounds, timeMinutes } = lobby

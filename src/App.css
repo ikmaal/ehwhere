@@ -63,6 +63,7 @@
 }
 
 .screen--home {
+  position: relative;
   flex: 1;
   height: 100%;
   min-height: 0;
@@ -608,6 +609,118 @@
 
 .lobby-create:active {
   background: #000000;
+}
+
+.lobby-create:disabled {
+  opacity: 0.45;
+}
+
+.join-lobby-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  background: rgba(20, 22, 26, 0.45);
+}
+
+.join-lobby-modal {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  padding: 22px 20px 20px;
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.18);
+  font-family: 'Plus Jakarta Sans', var(--font);
+}
+
+.join-lobby-modal__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #f3f4f6;
+  color: #5c6370;
+}
+
+.join-lobby-modal__title {
+  margin: 0 32px 6px 0;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #1a1c1f;
+}
+
+.join-lobby-modal__subtitle {
+  margin: 0 0 18px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #8b939f;
+}
+
+.join-lobby-modal__form {
+  display: flex;
+  flex-direction: column;
+}
+
+.join-lobby-modal__submit {
+  margin-top: 4px;
+}
+
+.join-lobby-code-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid #e8eaed;
+  background: #ffffff;
+  margin-bottom: 12px;
+}
+
+.join-lobby-code-field:focus-within {
+  border-color: #1e3a5f;
+  box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+}
+
+.join-lobby-code-field__icon {
+  flex-shrink: 0;
+  color: #9aa0a8;
+}
+
+.join-lobby-code-field input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #1a1c1f;
+  outline: none;
+  text-transform: uppercase;
+}
+
+.join-lobby-code-field input::placeholder {
+  color: #c5c9cf;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.join-lobby-modal__form .sign-in-banner--error {
+  margin: 0 0 12px;
 }
 
 .lobby-picker-backdrop {

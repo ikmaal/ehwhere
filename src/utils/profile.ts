@@ -1,7 +1,8 @@
 import { getSupabase } from '../lib/supabase'
 
 const AVATAR_BUCKET = 'avatars'
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024
+export const MAX_AVATAR_MB = 10
+export const MAX_AVATAR_BYTES = MAX_AVATAR_MB * 1024 * 1024
 const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 function extensionForMime(mime: string): string {
@@ -28,7 +29,7 @@ export async function saveUserProfile(
       return { error: 'Use a JPG, PNG, or WebP image.' }
     }
     if (avatarFile.size > MAX_AVATAR_BYTES) {
-      return { error: 'Image must be 2 MB or smaller.' }
+      return { error: `Image must be ${MAX_AVATAR_MB} MB or smaller.` }
     }
 
     const ext = extensionForMime(avatarFile.type)
