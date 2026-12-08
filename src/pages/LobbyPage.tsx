@@ -17,6 +17,7 @@ import {
   saveActiveLobby,
   type LobbyNavigationState,
 } from '../utils/lobby'
+import { lobbyToGameState, saveActiveGame } from '../utils/game'
 
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const MAX_PLAYERS = 5
@@ -174,7 +175,15 @@ export function LobbyPage() {
           </div>
         </section>
 
-        <button type="button" className="lobby-start">
+        <button
+          type="button"
+          className="lobby-start"
+          onClick={() => {
+            const gameState = lobbyToGameState(lobby)
+            saveActiveGame(gameState)
+            navigate('/game', { state: gameState })
+          }}
+        >
           <Play size={18} strokeWidth={2} />
           Start Game
         </button>

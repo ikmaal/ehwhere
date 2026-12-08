@@ -41,6 +41,30 @@ The **anon** key is safe in the frontend; do not put the **service_role** key in
 
 Add repository secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` so the deploy workflow can build with Supabase enabled.
 
+## Singapore GeoGuessr game
+
+From a lobby, **Start Game** opens `/game` with your rounds and timer settings.
+
+- **Guess map** — light OpenStreetMap/CARTO map locked to Singapore bounds.
+- **Locations** — curated coordinates across Singapore (`src/data/singaporeLocations.ts`).
+- **Scoring** — GeoGuessr-style distance scoring (up to 5,000 points per round).
+
+**CARTO basemaps** (guess map tiles) — required since CARTO raster tiles need a key:
+
+```env
+VITE_CARTO_API_KEY=your_carto_basemaps_key
+```
+
+Get a free key at [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey/). (`VITE_CARTO_MAPS_API_KEY` also works.)
+
+Optional **Google Street View** (recommended): add to `.env.local`:
+
+```env
+VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key
+```
+
+Enable **Maps JavaScript API** in Google Cloud. Without a Google key, the game falls back to a zoomed CARTO map preview at each location.
+
 ## Scripts
 
 - `npm run build` — production build

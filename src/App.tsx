@@ -10,6 +10,7 @@ import { LeaderboardPage } from './pages/LeaderboardPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SignUpPage } from './pages/SignUpPage'
 import { SoloPage } from './pages/SoloPage'
+import { GamePage } from './pages/GamePage'
 
 const routerBasename =
   import.meta.env.BASE_URL === '/' ? undefined : import.meta.env.BASE_URL.replace(/\/$/, '')
@@ -29,6 +30,7 @@ export default function App() {
         </Route>
         <Route path="/1v1" element={<OneVsOnePage />} />
         <Route path="/solo" element={<SoloPage />} />
+        <Route path="/game" element={<GamePage />} />
       </Routes>
       </AuthProvider>
     </BrowserRouter>
