@@ -1,0 +1,76 @@
+import { getSupabase } from '../lib/supabase'
+
+const AVATAR_BUCKET = 'avatars'
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024
+const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
+function extensionForMime(mime: string): string {
+  if (mime === 'image/png') return 'png'
+  if (mime === 'image/webp') return 'webp'
+  return 'jpg'
+}
+
+export async function saveUserProfile(
+  userId: string,
+  displayName: string,
+  avatarFile?: File | null,
+): Promise<{ error: string | null }> {
+  const trimmedName = displayName.trim()
+  if (trimmedName.length < 2) {
+    return { error: 'Display name must be at least 2 characters.' }
+  }
+
+  const supabase = getSupabase()
+  let avatarUrl: string | undefined
+
+  if (avatarFile) {
+    if (!ALLOWED_AVATAR_TYPES.has(avatarFile.type)) {
+      return { error: 'Use a JPG, PNG, or WebP image.' }
+    }
+    if (avatarFile.size > MAX_AVATAR_BYTES) {
+      return { error: 'Image must be 2 MB or smaller.' }
+    }
+
+    const ext = extensionForMime(avatarFile.type)
+    const path = `${userId}/avatar.${ext}`
+    const { error: uploadError } = await supabase.storage
+      .from(AVATAR_BUCKET)
+      .upload(path, avatarFile, { upsert: true, contentType: avatarFile.type })
+
+    if (uploadError) {
+      if (uploadError.message.toLowerCase().includes('bucket')) {
+        return {
+          error:
+            'Avatar storage is not set up. Run supabase/storage.sql in your Supabase SQL Editor.',
+        }
+      }
+      return { error: uploadError.message }
+    }
+
+    const { data } = supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path)
+    avatarUrl = `${data.publicUrl}?v=${Date.now()}`
+  }
+
+  const metadata: { display_name: string; avatar_url?: string } = {
+    display_name: trimmedName,
+  }
+  if (avatarUrl) {
+    metadata.avatar_url = avatarUrl
+  }
+
+  const { error: authError } = await supabase.auth.updateUser({ data: metadata })
+  if (authError) {
+    return { error: authError.message }
+  }
+
+  const { error: profileError } = await supabase
+    .from('profiles')
+    .update({ display_name: trimmedName, updated_at: new Date().toISOString() })
+    .eq('id', userId)
+
+  if (profileError) {
+    return { error: profileError.message }
+  }
+
+  return { error: null }
+}

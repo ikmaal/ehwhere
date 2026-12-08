@@ -8,6 +8,23 @@ export function getDisplayName(user: User): string {
   return emailLocal || 'Player'
 }
 
+export function getUsername(user: User): string {
+  const meta = user.user_metadata as { username?: string } | undefined
+  const fromMeta = meta?.username?.trim()
+  if (fromMeta) return fromMeta.replace(/^@/, '')
+  const base = getDisplayName(user)
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[^a-z0-9_]/g, '')
+  return base || 'player'
+}
+
+export function getAvatarUrl(user: User): string | null {
+  const meta = user.user_metadata as { avatar_url?: string } | undefined
+  const url = meta?.avatar_url?.trim()
+  return url || null
+}
+
 export function formatAuthError(message: string): string {
   if (message.toLowerCase().includes('invalid login credentials')) {
     return 'Incorrect email or password.'

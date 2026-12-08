@@ -33,6 +33,7 @@ Restart `npm run dev` after changing env vars.
 2. **Authentication → Providers → Email** — enable email sign-up (confirm email on or off; both work with this app).
 3. **Authentication → URL configuration** — add your site URLs (e.g. `http://localhost:5173` and your GitHub Pages URL) to **Redirect URLs** for password reset.
 4. **SQL Editor** — run [`supabase/schema.sql`](./supabase/schema.sql) to create the `profiles` table and auto-fill display names on sign-up.
+5. **SQL Editor** — run [`supabase/storage.sql`](./supabase/storage.sql) to enable profile picture uploads (`avatars` bucket).
 
 The **anon** key is safe in the frontend; do not put the **service_role** key in this app.
 
