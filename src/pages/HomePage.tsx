@@ -19,7 +19,7 @@ export function HomePage() {
         <button
           type="button"
           className="menu-card menu-card--home"
-          onClick={() => navigate('/1v1')}
+          onClick={() => navigate('/create-lobby')}
         >
           <span className="menu-card__icon menu-card__icon--mint">
             <Users size={22} strokeWidth={2} />
