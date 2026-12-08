@@ -14,7 +14,6 @@ const GUESS_MARKER_STYLE: L.CircleMarkerOptions = {
   fillColor: '#dc2626',
   fillOpacity: 1,
   weight: 2,
-  zIndexOffset: 100,
 }
 
 const ACTUAL_MARKER_STYLE: L.CircleMarkerOptions = {
@@ -23,7 +22,6 @@ const ACTUAL_MARKER_STYLE: L.CircleMarkerOptions = {
   fillColor: '#22c55e',
   fillOpacity: 1,
   weight: 3,
-  zIndexOffset: 1000,
 }
 
 type GameGuessMapProps = {
