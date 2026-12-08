@@ -38,7 +38,7 @@ export function LeaderboardPage() {
   const rows = tab === 'global' ? GLOBAL_ROWS : FRIENDS_ROWS
 
   return (
-    <main className="screen screen--with-nav">
+    <main className="screen screen--leaderboard screen--with-nav">
       <h1 className="page-title">Leaderboard</h1>
 
       <div className="segment" role="tablist" aria-label="Leaderboard scope">

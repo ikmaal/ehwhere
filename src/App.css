@@ -2,16 +2,21 @@
   position: relative;
   width: 100%;
   max-width: var(--phone-width);
-  min-height: 100svh;
+  height: 100svh;
+  max-height: 100svh;
+  min-height: 0;
   background: var(--bg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  overscroll-behavior: none;
+  touch-action: manipulation;
 }
 
 @media (min-width: 420px) {
   .phone {
-    min-height: 844px;
+    height: 92svh;
+    min-height: 0;
     max-height: 92svh;
     border-radius: 40px;
     box-shadow:
@@ -23,20 +28,20 @@
 .phone__scroll {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  display: flex;
+  flex-direction: column;
   position: relative;
   z-index: 1;
 }
 
-.phone__scroll:has(.screen--home),
-.phone__scroll:has(.screen--create-lobby),
-.phone__scroll:has(.screen--lobby),
-.phone__scroll:has(.screen--sign-in),
-.phone__scroll:has(.screen--sign-up) {
-  display: flex;
-  flex-direction: column;
+.phone__scroll > .screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
   overflow: hidden;
-  overscroll-behavior: none;
 }
 
 .screen {
@@ -44,7 +49,7 @@
 }
 
 .screen:not(.screen--home) {
-  min-height: 100%;
+  min-height: 0;
 }
 
 .screen--with-nav:not(.screen--home):not(.screen--create-lobby):not(.screen--lobby):not(.screen--sign-in):not(.screen--sign-up) {
@@ -301,6 +306,20 @@
   font-size: 16px;
   font-weight: 600;
   box-shadow: var(--shadow-card);
+}
+
+.screen--leaderboard,
+.screen--profile-loading,
+.screen--profile-account {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.screen--leaderboard .leaderboard-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .page-title {
@@ -712,7 +731,7 @@
 .lobby-room-body {
   flex: 1 1 0;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
   padding-top: 14px;
 }
 
@@ -1029,7 +1048,7 @@
   border: none;
   background: transparent;
   font-family: 'Plus Jakarta Sans', var(--font);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   color: #1a1c1f;
   outline: none;
@@ -1175,11 +1194,8 @@
 }
 
 .screen--profile-account {
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: calc(100% - 92px);
   padding-top: 32px;
 }
 
