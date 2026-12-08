@@ -1,0 +1,127 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+import type { Session, User } from '@supabase/supabase-js'
+import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
+
+type AuthContextValue = {
+  session: Session | null
+  user: User | null
+  loading: boolean
+  isConfigured: boolean
+  signIn: (email: string, password: string) => Promise<{ error: string | null }>
+  signUp: (
+    email: string,
+    password: string,
+    displayName: string,
+  ) => Promise<{ error: string | null; needsEmailConfirmation: boolean }>
+  signOut: () => Promise<void>
+  resetPassword: (email: string) => Promise<{ error: string | null }>
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null)
+  const [loading, setLoading] = useState(isSupabaseConfigured)
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setLoading(false)
+      return
+    }
+
+    const supabase = getSupabase()
+    let active = true
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return
+      setSession(data.session)
+      setLoading(false)
+    })
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      setLoading(false)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    if (!isSupabaseConfigured) {
+      return { error: 'Supabase is not configured on this build.' }
+    }
+    const { error } = await getSupabase().auth.signInWithPassword({ email, password })
+    return { error: error?.message ?? null }
+  }, [])
+
+  const signUp = useCallback(async (email: string, password: string, displayName: string) => {
+    if (!isSupabaseConfigured) {
+      return { error: 'Supabase is not configured on this build.', needsEmailConfirmation: false }
+    }
+    const trimmedName = displayName.trim()
+    const { data, error } = await getSupabase().auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          display_name: trimmedName,
+        },
+      },
+    })
+    return {
+      error: error?.message ?? null,
+      needsEmailConfirmation: !data.session,
+    }
+  }, [])
+
+  const signOut = useCallback(async () => {
+    if (!isSupabaseConfigured) return
+    await getSupabase().auth.signOut()
+  }, [])
+
+  const resetPassword = useCallback(async (email: string) => {
+    if (!isSupabaseConfigured) {
+      return { error: 'Supabase is not configured on this build.' }
+    }
+    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}profile`
+    const { error } = await getSupabase().auth.resetPasswordForEmail(email, { redirectTo })
+    return { error: error?.message ?? null }
+  }, [])
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      session,
+      user: session?.user ?? null,
+      loading,
+      isConfigured: isSupabaseConfigured,
+      signIn,
+      signUp,
+      signOut,
+      resetPassword,
+    }),
+    [session, loading, signIn, signUp, signOut, resetPassword],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext)
+  if (!context) {
+    throw new Error('useAuth must be used within AuthProvider')
+  }
+  return context
+}

@@ -1,32 +1,47 @@
-# React + TypeScript + Vite
+# Eh Where?
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Singapore-themed GeoGuessr-style mobile web app (Vite + React + TypeScript).
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Supabase (accounts)
+
+Sign up / sign in use [Supabase Auth](https://supabase.com/docs/guides/auth). The app reads public env vars at build time:
+
+| Variable | Description |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Project URL (Settings → API) |
+| `VITE_SUPABASE_ANON_KEY` | `anon` / public key |
+
+Create `.env.local` in the project root:
+
+```env
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=your_anon_key
+```
+
+Restart `npm run dev` after changing env vars.
+
+### Supabase project setup
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. **Authentication → Providers → Email** — enable email sign-up (confirm email on or off; both work with this app).
+3. **Authentication → URL configuration** — add your site URLs (e.g. `http://localhost:5173` and your GitHub Pages URL) to **Redirect URLs** for password reset.
+4. **SQL Editor** — run [`supabase/schema.sql`](./supabase/schema.sql) to create the `profiles` table and auto-fill display names on sign-up.
+
+The **anon** key is safe in the frontend; do not put the **service_role** key in this app.
+
+### GitHub Pages
+
+Add repository secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` so the deploy workflow can build with Supabase enabled.
+
+## Scripts
+
+- `npm run build` — production build
+- `npm run preview` — preview production build locally
+- `npm run lint` — Oxlint
