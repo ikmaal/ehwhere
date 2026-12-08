@@ -9,6 +9,12 @@ import {
   UserPlus,
   Check,
 } from 'lucide-react'
+import {
+  formatRoundsLabel,
+  formatTimeLabel,
+  generateLobbyCode,
+  saveActiveLobby,
+} from '../utils/lobby'
 
 const lobbyArtUrl = `${import.meta.env.BASE_URL}create_lobby.jpg`
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
@@ -18,14 +24,6 @@ const ROUND_OPTIONS = [1, 2, 3, 4, 5] as const
 const TIME_OPTIONS = [1, 2, 3, 4, 5] as const
 
 type PickerKind = 'mode' | 'rounds' | 'time'
-
-function formatRounds(count: number) {
-  return count === 1 ? '1 Round' : `${count} Rounds`
-}
-
-function formatTime(minutes: number) {
-  return minutes === 1 ? '1 Minute' : `${minutes} Minutes`
-}
 
 const PICKER_TITLES: Record<PickerKind, string> = {
   mode: 'Game Mode',
@@ -50,13 +48,13 @@ export function CreateLobbyPage() {
     {
       id: 'rounds' as const,
       label: 'Rounds',
-      value: formatRounds(rounds),
+      value: formatRoundsLabel(rounds),
       icon: Layers,
     },
     {
       id: 'time' as const,
       label: 'Time',
-      value: formatTime(timeMinutes),
+      value: formatTimeLabel(timeMinutes),
       icon: Clock,
     },
   ]
@@ -120,7 +118,20 @@ export function CreateLobbyPage() {
           ))}
         </ul>
 
-        <button type="button" className="lobby-create">
+        <button
+          type="button"
+          className="lobby-create"
+          onClick={() => {
+            const lobby = {
+              code: generateLobbyCode(),
+              gameMode,
+              rounds,
+              timeMinutes,
+            }
+            saveActiveLobby(lobby)
+            navigate('/lobby', { state: lobby })
+          }}
+        >
           <UserPlus size={20} strokeWidth={2} />
           Create Lobby
         </button>
@@ -177,7 +188,7 @@ export function CreateLobbyPage() {
                           closePicker()
                         }}
                       >
-                        <span>{formatRounds(count)}</span>
+                        <span>{formatRoundsLabel(count)}</span>
                         {selected ? <Check size={18} strokeWidth={2.5} /> : null}
                       </button>
                     </li>
@@ -197,7 +208,7 @@ export function CreateLobbyPage() {
                           closePicker()
                         }}
                       >
-                        <span>{formatTime(minutes)}</span>
+                        <span>{formatTimeLabel(minutes)}</span>
                         {selected ? <Check size={18} strokeWidth={2.5} /> : null}
                       </button>
                     </li>
