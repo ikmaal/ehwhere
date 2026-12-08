@@ -35,6 +35,8 @@ Restart `npm run dev` after changing env vars.
 4. **SQL Editor** — run [`supabase/schema.sql`](./supabase/schema.sql) to create the `profiles` table and auto-fill display names on sign-up.
 5. **SQL Editor** — run [`supabase/storage.sql`](./supabase/storage.sql) to enable profile picture uploads (`avatars` bucket).
 
+If saving a profile says **permission denied for table profiles**, run [`supabase/fix-profiles-permissions.sql`](./supabase/fix-profiles-permissions.sql) once in the SQL Editor.
+
 The **anon** key is safe in the frontend; do not put the **service_role** key in this app.
 
 ### GitHub Pages

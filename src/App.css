@@ -941,6 +941,17 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.lobby-player__avatar--photo {
+  display: block;
+  object-fit: cover;
+  background: #f3f4f6;
+}
+
+.lobby-player__avatar--initial {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -948,8 +959,7 @@
   font-size: 22px;
   font-weight: 700;
   color: #5a3e35;
-  border: 2px solid #ffffff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  background-color: #f5ddd4;
 }
 
 .lobby-player__badge {

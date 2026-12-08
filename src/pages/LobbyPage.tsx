@@ -17,16 +17,13 @@ import {
   saveActiveLobby,
   type LobbyNavigationState,
 } from '../utils/lobby'
+import { useAuth } from '../contexts/AuthContext'
+import { getAvatarUrl, getDisplayName } from '../utils/auth'
 import { lobbyToGameState, saveActiveGame } from '../utils/game'
 
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
+const defaultAvatarUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const MAX_PLAYERS = 5
-
-const HOST_PLAYER = {
-  name: 'You',
-  host: true,
-  tone: '#f5ddd4',
-} as const
 
 function useLobbyState(): LobbyNavigationState | null {
   const location = useLocation()
@@ -43,6 +40,7 @@ function useLobbyState(): LobbyNavigationState | null {
 
 export function LobbyPage() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const lobby = useLobbyState()
   const [copied, setCopied] = useState(false)
 
@@ -51,7 +49,9 @@ export function LobbyPage() {
   }
 
   const { code, gameMode, rounds, timeMinutes } = lobby
-  const players = [HOST_PLAYER]
+  const hostName = user ? getDisplayName(user) : 'You'
+  const hostAvatarUrl = user ? (getAvatarUrl(user) ?? defaultAvatarUrl) : null
+  const players = [{ name: hostName, host: true as const, avatarUrl: hostAvatarUrl }]
   const playerCount = players.length
   const emptySlots = MAX_PLAYERS - playerCount
 
@@ -119,12 +119,18 @@ export function LobbyPage() {
         <ul className="lobby-players">
           {players.map((player) => (
             <li key={player.name} className="lobby-player">
-              <span
-                className="lobby-player__avatar"
-                style={{ backgroundColor: player.tone }}
-              >
-                {player.name.charAt(0)}
-              </span>
+              {player.avatarUrl ? (
+                <img
+                  className="lobby-player__avatar lobby-player__avatar--photo"
+                  src={player.avatarUrl}
+                  alt=""
+                  decoding="async"
+                />
+              ) : (
+                <span className="lobby-player__avatar lobby-player__avatar--initial">{
+                  player.name.charAt(0)
+                }</span>
+              )}
               {player.host ? (
                 <span className="lobby-player__badge">Host</span>
               ) : null}

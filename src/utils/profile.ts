@@ -64,12 +64,22 @@ export async function saveUserProfile(
     return { error: authError.message }
   }
 
-  const { error: profileError } = await supabase
-    .from('profiles')
-    .update({ display_name: trimmedName, updated_at: new Date().toISOString() })
-    .eq('id', userId)
+  const { error: profileError } = await supabase.from('profiles').upsert(
+    {
+      id: userId,
+      display_name: trimmedName,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' },
+  )
 
   if (profileError) {
+    if (profileError.message.toLowerCase().includes('permission denied')) {
+      return {
+        error:
+          'Profile table permissions are missing. Run supabase/schema.sql (or supabase/fix-profiles-permissions.sql) in the Supabase SQL Editor.',
+      }
+    }
     return { error: profileError.message }
   }
 

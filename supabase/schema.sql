@@ -9,6 +9,10 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
+grant usage on schema public to anon, authenticated;
+
+grant select, insert, update on table public.profiles to authenticated;
+
 create policy "Profiles are readable by authenticated users"
   on public.profiles
   for select
