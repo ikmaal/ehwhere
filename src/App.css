@@ -2174,6 +2174,36 @@
   border: 1px solid #eef0f3;
 }
 
+.game-guess-modal__map-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a1c1f;
+  pointer-events: none;
+}
+
+.game-guess-modal__map-legend-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 2px solid #15803d;
+  box-sizing: border-box;
+}
+
 .game-guess-modal__actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

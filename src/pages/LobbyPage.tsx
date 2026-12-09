@@ -30,7 +30,7 @@ import {
   type LobbyMember,
   type LobbyRoom,
 } from '../utils/lobbyApi'
-import { locationIdsForRounds, lobbyToGameState, saveActiveGame } from '../utils/game'
+import { locationIdsForRoundsAsync, lobbyToGameState, saveActiveGame } from '../utils/game'
 
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const defaultAvatarUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
@@ -176,7 +176,7 @@ export function LobbyPage() {
   async function handleStartGame() {
     if (!lobby || !isHost || starting) return
 
-    const locationIds = locationIdsForRounds(rounds)
+    const locationIds = await locationIdsForRoundsAsync(rounds)
     launchedRef.current = false
 
     if (onlineLobby && user && room) {

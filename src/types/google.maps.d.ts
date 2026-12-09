@@ -4,6 +4,14 @@ export {}
 declare global {
   const google: {
     maps: {
+      event: {
+        trigger: (instance: unknown, eventName: string) => void
+        addListener: (
+          instance: unknown,
+          eventName: string,
+          handler: () => void,
+        ) => { remove: () => void }
+      }
       StreetViewPanorama: new (
         container: HTMLElement,
         options: Record<string, unknown>,
@@ -11,10 +19,11 @@ declare global {
         setPano: (pano: string) => void
         setPosition: (latLng: unknown) => void
         setPov: (pov: { heading: number; pitch: number }) => void
+        getStatus: () => string
       }
       StreetViewService: new () => {
         getPanorama: (
-          request: { location: { lat: number; lng: number }; radius: number },
+          request: Record<string, unknown>,
           callback: (
             data: { location?: { pano?: string; latLng?: unknown } } | null,
             status: string,
@@ -22,6 +31,8 @@ declare global {
         ) => void
       }
       StreetViewStatus: { OK: string }
+      StreetViewPreference: { NEAREST: string; BEST: string }
+      StreetViewSource: { OUTDOOR: string; DEFAULT: string }
     }
   }
 

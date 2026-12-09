@@ -11,8 +11,15 @@ export function loadGoogleMapsScript(apiKey: string): Promise<void> {
 
   const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null
   if (existing) {
+    if (window.google?.maps) {
+      return Promise.resolve()
+    }
     return new Promise((resolve, reject) => {
-      existing.addEventListener('load', () => resolve(), { once: true })
+      const onReady = () => {
+        if (window.google?.maps) resolve()
+        else reject(new Error('Google Maps loaded but API is unavailable.'))
+      }
+      existing.addEventListener('load', onReady, { once: true })
       existing.addEventListener('error', () => reject(new Error('Failed to load Google Maps.')), {
         once: true,
       })

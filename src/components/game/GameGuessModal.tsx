@@ -161,6 +161,12 @@ export function GameGuessModal({
               layoutKey={readOnly ? 'reveal' : 'guess'}
             />
           ) : null}
+          {readOnly && actual ? (
+            <p className="game-guess-modal__map-legend">
+              <span className="game-guess-modal__map-legend-dot" aria-hidden />
+              Actual location
+            </p>
+          ) : null}
         </div>
 
         <div

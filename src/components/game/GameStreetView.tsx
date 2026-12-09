@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SingaporeLocation } from '../../data/singaporeLocations'
 import { loadGoogleMapsScript } from '../../utils/googleMaps'
+import {
+  findNearestStreetViewPano,
+  snapToStreetViewMetadata,
+  triggerStreetViewResize,
+  waitForStreetViewPanoramaReady,
+} from '../../utils/streetView'
 import { GameAerialView } from './GameAerialView'
 
 const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY
@@ -31,17 +37,21 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
     }
 
     let cancelled = false
+    let resizeObserver: ResizeObserver | null = null
+    let panorama: InstanceType<typeof google.maps.StreetViewPanorama> | null = null
+
     setMode('loading')
 
-    loadGoogleMapsScript(mapsApiKey)
-      .then(() => {
+    void (async () => {
+      try {
+        await loadGoogleMapsScript(mapsApiKey)
         if (cancelled || !panoRef.current || !window.google?.maps) {
-          setMode('aerial')
+          if (!cancelled) setMode('aerial')
           return
         }
 
         const heading = streetViewHeading(location, viewVariant)
-        const panorama = new google.maps.StreetViewPanorama(panoRef.current, {
+        panorama = new google.maps.StreetViewPanorama(panoRef.current, {
           position: { lat: location.lat, lng: location.lng },
           pov: { heading, pitch: 0 },
           zoom: 1,
@@ -58,40 +68,65 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
         })
 
         const service = new google.maps.StreetViewService()
-        service.getPanorama(
-          { location: { lat: location.lat, lng: location.lng }, radius: 75 },
-          (data, status) => {
-            if (cancelled) return
-            if (status === google.maps.StreetViewStatus.OK && data?.location?.pano) {
-              panorama.setPano(data.location.pano)
-              if (data.location.latLng) {
-                panorama.setPosition(data.location.latLng)
-              }
-              panorama.setPov({ heading, pitch: 0 })
-              setMode('street')
-              window.setTimeout(() => {
-                window.dispatchEvent(new Event('resize'))
-              }, 250)
-              return
-            }
-            setMode('aerial')
-          },
-        )
-      })
-      .catch(() => {
+        let snap = await findNearestStreetViewPano(service, location.lat, location.lng)
+
+        if (!snap && mapsApiKey) {
+          const meta = await snapToStreetViewMetadata(location.lat, location.lng, mapsApiKey)
+          if (meta) {
+            snap = { pano: meta.panoId, lat: meta.lat, lng: meta.lng }
+          }
+        }
+
+        if (cancelled) return
+        if (!snap) {
+          setMode('aerial')
+          return
+        }
+
+        panorama.setPano(snap.pano)
+        panorama.setPosition({ lat: snap.lat, lng: snap.lng })
+        panorama.setPov({ heading, pitch: 0 })
+
+        const ready = await waitForStreetViewPanoramaReady(panorama)
+        if (cancelled) return
+        if (!ready) {
+          setMode('aerial')
+          return
+        }
+
+        setMode('street')
+        window.requestAnimationFrame(() => {
+          if (cancelled || !panorama) return
+          triggerStreetViewResize(panorama)
+          window.setTimeout(() => {
+            if (!cancelled && panorama) triggerStreetViewResize(panorama)
+          }, 300)
+        })
+
+        if (panoRef.current && typeof ResizeObserver !== 'undefined') {
+          resizeObserver = new ResizeObserver(() => {
+            if (panorama) triggerStreetViewResize(panorama)
+          })
+          resizeObserver.observe(panoRef.current)
+        }
+      } catch {
         if (!cancelled) setMode('aerial')
-      })
+      }
+    })()
 
     return () => {
       cancelled = true
+      resizeObserver?.disconnect()
+      panorama = null
     }
-  }, [location, viewVariant])
+  }, [location.lat, location.lng, location.id, location.heading, viewVariant])
 
   return (
     <div className="game-street">
       <div
         ref={panoRef}
-        className={`game-street__pano${mode !== 'street' ? ' game-street__pano--hidden' : ''}`}
+        className="game-street__pano"
+        aria-hidden={mode === 'aerial'}
       />
       {mode === 'aerial' ? <GameAerialView location={location} /> : null}
       {mode === 'loading' ? <p className="game-street__loading">Loading Street View…</p> : null}

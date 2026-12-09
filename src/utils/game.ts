@@ -8,6 +8,9 @@ import {
 } from './gameLocations'
 import type { LobbyNavigationState } from './lobby'
 import { randomPointInSingaporePlayArea } from './singaporeBoundary'
+import { snapToStreetViewMetadata } from './streetView'
+
+const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY
 
 const MIN_ROUND_SPACING_M = 3_200
 const RECENT_LOCATIONS_KEY = 'ehwhere.recentLocationIds'
@@ -148,6 +151,37 @@ function isFarEnoughFromCoords(
   return true
 }
 
+async function pickRandomLocationWithCoverage(
+  selected: SingaporeLocation[],
+  recentCoords: StoredCoord[],
+): Promise<SingaporeLocation | null> {
+  for (let attempt = 0; attempt < RANDOM_ATTEMPTS_PER_ROUND; attempt += 1) {
+    const { lat, lng } = randomPointInSingaporePlayArea()
+    if (!isFarEnoughFromCoords(lat, lng, selected, recentCoords, MIN_ROUND_SPACING_M)) {
+      continue
+    }
+
+    let useLat = lat
+    let useLng = lng
+    if (mapsApiKey) {
+      const snap = await snapToStreetViewMetadata(lat, lng, mapsApiKey)
+      if (!snap) continue
+      useLat = snap.lat
+      useLng = snap.lng
+      if (
+        !isFarEnoughFromCoords(useLat, useLng, selected, recentCoords, MIN_ROUND_SPACING_M)
+      ) {
+        continue
+      }
+    }
+
+    const heading = randomHeading()
+    const id = encodeGeneratedLocation(useLat, useLng, heading)
+    return { id, lat: useLat, lng: useLng, heading, label: 'Singapore' }
+  }
+  return null
+}
+
 function pickRandomLocation(
   selected: SingaporeLocation[],
   recentCoords: StoredCoord[],
@@ -221,6 +255,67 @@ export function pickRoundLocations(roundCount: number): SingaporeLocation[] {
   return selected
 }
 
+/** Like pickRoundLocations, but only keeps random points with Street View coverage when Maps is configured. */
+export async function pickRoundLocationsAsync(roundCount: number): Promise<SingaporeLocation[]> {
+  const target = Math.max(1, roundCount)
+  const recent = new Set(loadRecentLocationIds())
+  const recentCoords = loadRecentCoords()
+  const selected: SingaporeLocation[] = []
+
+  while (selected.length < target) {
+    const randomLocation = mapsApiKey
+      ? await pickRandomLocationWithCoverage(selected, recentCoords)
+      : pickRandomLocation(selected, recentCoords)
+    if (randomLocation) {
+      selected.push(randomLocation)
+      continue
+    }
+
+    const ranked = shuffleLocations(CURATED_PLAY_LOCATIONS).sort((a, b) => {
+      const aPenalty = recent.has(a.id) ? 1 : 0
+      const bPenalty = recent.has(b.id) ? 1 : 0
+      if (aPenalty !== bPenalty) return aPenalty - bPenalty
+      return Math.random() - 0.5
+    })
+
+    let added = false
+    for (const location of ranked) {
+      if (selected.some((entry) => entry.id === location.id)) continue
+      if (
+        !isFarEnoughFromCoords(
+          location.lat,
+          location.lng,
+          selected,
+          recentCoords,
+          MIN_ROUND_SPACING_M,
+        )
+      ) {
+        continue
+      }
+      selected.push(location)
+      added = true
+      break
+    }
+
+    if (!added) {
+      const randomLocationRelaxed = mapsApiKey
+        ? await pickRandomLocationWithCoverage(selected, [])
+        : pickRandomLocation(selected, [])
+      if (randomLocationRelaxed) {
+        selected.push(randomLocationRelaxed)
+      } else {
+        break
+      }
+    }
+  }
+
+  rememberLocationIds(
+    selected.map((location) => location.id),
+    selected,
+  )
+  return selected
+}
+
 export function resolveRoundLocations(game: GameNavigationState): SingaporeLocation[] {
   if (game.locationIds?.length) {
     return game.locationIds
@@ -232,4 +327,9 @@ export function resolveRoundLocations(game: GameNavigationState): SingaporeLocat
 
 export function locationIdsForRounds(roundCount: number): string[] {
   return pickRoundLocations(roundCount).map((location) => location.id)
+}
+
+export async function locationIdsForRoundsAsync(roundCount: number): Promise<string[]> {
+  const locations = await pickRoundLocationsAsync(roundCount)
+  return locations.map((location) => location.id)
 }
