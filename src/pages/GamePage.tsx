@@ -26,7 +26,13 @@ import {
   submitRoundGuess,
   type PlayerTotalScore,
 } from '../utils/gameApi'
-import { fetchLobbyMembers, type LobbyMember } from '../utils/lobbyApi'
+import {
+  clearMemberRejoinRound,
+  fetchLobbyMembers,
+  markMemberAbsentUntilNextRound,
+  memberParticipatesInRound,
+  type LobbyMember,
+} from '../utils/lobbyApi'
 import {
   clearActiveGame,
   loadActiveGame,
@@ -255,6 +261,42 @@ export function GamePage() {
     return () => window.clearInterval(timer)
   }, [phase, roundIndex, finishRound])
 
+  const myMember = useMemo(
+    () => (user ? lobbyMembers.find((member) => member.userId === user.id) : undefined),
+    [lobbyMembers, user],
+  )
+  const waitingForNextRound =
+    Boolean(config) &&
+    isMultiplayer &&
+    myMember != null &&
+    !memberParticipatesInRound(myMember, roundIndex)
+
+  useEffect(() => {
+    if (!waitingForNextRound || !config?.code) return
+    saveActiveLobby({
+      code: config.code,
+      gameMode: config.gameMode,
+      rounds: config.rounds,
+      timeMinutes: config.timeMinutes,
+    })
+    navigate('/lobby', { replace: true })
+  }, [config, navigate, waitingForNextRound])
+
+  useEffect(() => {
+    if (
+      !isMultiplayer ||
+      !config?.code ||
+      !user ||
+      myMember?.rejoinFromRound == null ||
+      roundIndex < myMember.rejoinFromRound
+    ) {
+      return
+    }
+    void clearMemberRejoinRound(config.code, user.id).then(() => {
+      void fetchLobbyMembers(config.code!).then(setLobbyMembers)
+    })
+  }, [config?.code, isMultiplayer, myMember?.rejoinFromRound, roundIndex, user])
+
   if (!config || totalRounds === 0) {
     return <Navigate to="/create-lobby" replace />
   }
@@ -267,7 +309,7 @@ export function GamePage() {
   const countdownOnStreet = showFinalCountdown && !guessMapOpen
 
   const rosterIds = rosterUserIds(lobbyMembers)
-  const roundReveal = mergeRoundReveal(lobbyMembers, roundGuesses)
+  const roundReveal = mergeRoundReveal(lobbyMembers, roundGuesses, roundIndex)
 
   const playerPins = roundReveal
     .filter((row): row is typeof row & { guess: LatLngGuess } => Boolean(row.guess))
@@ -283,11 +325,13 @@ export function GamePage() {
           userId: row.userId,
           displayName: row.displayName,
           points: row.points,
-          distanceLabel: !row.hasSubmitted
-            ? 'Still playing…'
-            : row.guess
-              ? formatDistance(row.distanceM ?? 0)
-              : 'No guess — time ran out',
+          distanceLabel: row.awayThisRound
+            ? 'Away this round'
+            : !row.hasSubmitted
+              ? 'Still playing…'
+              : row.guess
+                ? formatDistance(row.distanceM ?? 0)
+                : 'No guess — time ran out',
           color: colorForPlayer(row.userId, rosterIds),
           isYou: user?.id === row.userId,
         }))
@@ -296,8 +340,10 @@ export function GamePage() {
   const useMultiReveal = isMultiplayer && phase === 'result' && roundReveal.length > 0
 
   const allPlayersRoundDone =
-    !isMultiplayer || allLobbyMembersSubmitted(lobbyMembers, roundGuesses)
-  const playersStillPlaying = roundReveal.filter((row) => !row.hasSubmitted).length
+    !isMultiplayer || allLobbyMembersSubmitted(lobbyMembers, roundGuesses, roundIndex)
+  const playersStillPlaying = roundReveal.filter(
+    (row) => !row.awayThisRound && !row.hasSubmitted,
+  ).length
   const hostWaitingLabel =
     playersStillPlaying === 1
       ? 'Waiting for 1 player to finish…'
@@ -357,6 +403,33 @@ export function GamePage() {
 
   const winner = leaderboard[0] ?? null
 
+  function leaveGame() {
+    if (phase === 'finished') {
+      clearActiveGame()
+      navigate('/lobby')
+      return
+    }
+
+    if (isMultiplayer && config?.code && user) {
+      void markMemberAbsentUntilNextRound(config.code, user.id)
+      clearActiveGame()
+      saveActiveLobby({
+        code: config.code,
+        gameMode: config.gameMode,
+        rounds: config.rounds,
+        timeMinutes: config.timeMinutes,
+      })
+
+      const amHost = myMember?.isHost === true || (hostId != null && user.id === hostId)
+      if (!amHost) {
+        navigate('/home', { replace: true, state: { stayOnHome: true } })
+        return
+      }
+    }
+
+    navigate('/lobby')
+  }
+
   return (
     <div className="phone phone--game">
       <main className="screen screen--game">
@@ -365,10 +438,7 @@ export function GamePage() {
             type="button"
             className="game-hud__btn"
             aria-label="Leave game"
-            onClick={() => {
-              if (phase === 'finished') clearActiveGame()
-              navigate('/lobby')
-            }}
+            onClick={() => leaveGame()}
           >
             <ArrowLeft size={20} strokeWidth={2} />
           </button>

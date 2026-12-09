@@ -26,6 +26,7 @@ import {
   fetchLobbyRoom,
   lobbyRoomToNavigation,
   leaveOnlineLobby,
+  memberParticipatesInRound,
   startOnlineGame,
   subscribeLobbyRoom,
   type LobbyMember,
@@ -59,11 +60,30 @@ export function LobbyPage() {
   const [starting, setStarting] = useState(false)
   const [guestSessionReady, setGuestSessionReady] = useState(!isSupabaseConfigured)
   const launchedRef = useRef(false)
+  const membersRef = useRef<LobbyMember[]>([])
+  const roomRef = useRef<LobbyRoom | null>(null)
+
+  useEffect(() => {
+    membersRef.current = members
+  }, [members])
+
+  useEffect(() => {
+    roomRef.current = room
+  }, [room])
+
+  useEffect(() => {
+    launchedRef.current = false
+  }, [lobby?.code, user?.id])
 
   const tryEnterSharedGame = useCallback(
-    (nextRoom: LobbyRoom) => {
+    (nextRoom: LobbyRoom, roster: LobbyMember[]) => {
       if (nextRoom.status !== 'playing' || !nextRoom.locationIds?.length) return
       if (nextRoom.gamePhase === 'finished') {
+        launchedRef.current = false
+        return
+      }
+      const me = user ? roster.find((member) => member.userId === user.id) : undefined
+      if (me && !memberParticipatesInRound(me, nextRoom.currentRound)) {
         launchedRef.current = false
         return
       }
@@ -76,7 +96,7 @@ export function LobbyPage() {
       saveActiveGame(gameState)
       navigate('/game', { state: gameState })
     },
-    [navigate],
+    [navigate, user],
   )
 
   useEffect(() => {
@@ -115,15 +135,26 @@ export function LobbyPage() {
       }
       setRoom(fetched)
       const roster = await fetchLobbyMembers(lobby.code)
-      if (!cancelled) setMembers(roster)
+      if (cancelled) return
+      setMembers(roster)
+      membersRef.current = roster
+      tryEnterSharedGame(fetched, roster)
     })()
 
     const unsubscribe = subscribeLobbyRoom(lobby.code, {
       onRoomUpdate: (nextRoom) => {
         setRoom(nextRoom)
-        tryEnterSharedGame(nextRoom)
+        roomRef.current = nextRoom
+        tryEnterSharedGame(nextRoom, membersRef.current)
       },
-      onMembersUpdate: setMembers,
+      onMembersUpdate: (nextMembers) => {
+        setMembers(nextMembers)
+        membersRef.current = nextMembers
+        const latestRoom = roomRef.current
+        if (latestRoom?.status === 'playing') {
+          tryEnterSharedGame(latestRoom, nextMembers)
+        }
+      },
     })
 
     return () => {
@@ -146,11 +177,23 @@ export function LobbyPage() {
           displayName: getDisplayName(user),
           avatarUrl: getAvatarUrl(user),
           isHost: room ? user.id === room.hostId : !onlineLobby,
+          rejoinFromRound: null,
         },
       ]
     : []
 
   const roster = onlineLobby ? (members.length > 0 ? members : fallbackPlayers) : fallbackPlayers
+
+  const myRosterEntry = user ? roster.find((member) => member.userId === user.id) : undefined
+  const waitingRejoinRound =
+    onlineLobby &&
+    room?.status === 'playing' &&
+    room.gamePhase !== 'finished' &&
+    myRosterEntry != null &&
+    !memberParticipatesInRound(myRosterEntry, room.currentRound)
+  const rejoinRoundLabel = myRosterEntry?.rejoinFromRound != null
+    ? myRosterEntry.rejoinFromRound + 1
+    : null
   const playerCount = roster.length
   const emptySlots = Math.max(0, MAX_PLAYERS - playerCount)
 
@@ -171,18 +214,21 @@ export function LobbyPage() {
       }
     }
 
-    tryEnterSharedGame({
-      ...(room ?? {
-        ...lobby,
-        hostId: user?.id ?? '',
-        status: 'playing' as const,
-        locationIds: null,
-        currentRound: 0,
-        gamePhase: 'playing' as const,
-      }),
-      status: 'playing',
-      locationIds,
-    })
+    tryEnterSharedGame(
+      {
+        ...(room ?? {
+          ...lobby,
+          hostId: user?.id ?? '',
+          status: 'playing' as const,
+          locationIds: null,
+          currentRound: 0,
+          gamePhase: 'playing' as const,
+        }),
+        status: 'playing',
+        locationIds,
+      },
+      roster,
+    )
   }
 
   return (
@@ -254,6 +300,13 @@ export function LobbyPage() {
       </div>
 
       <div className="lobby-room-footer">
+        {waitingRejoinRound && rejoinRoundLabel != null ? (
+          <p className="sign-in-banner sign-in-banner--info lobby-room-rejoin">
+            You&apos;ll jump in at round {rejoinRoundLabel}. The current round continues without
+            you.
+          </p>
+        ) : null}
+
         {lobbyError ? (
           <p className="sign-in-banner sign-in-banner--error lobby-room-error">{lobbyError}</p>
         ) : null}

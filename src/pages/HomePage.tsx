@@ -8,6 +8,8 @@ const homeHeroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 type HomeLocationState = {
   joinLobby?: boolean
   joinCode?: string
+  /** After leaving a live game — show the menu instead of resuming the lobby. */
+  stayOnHome?: boolean
 }
 
 export function HomePage() {
@@ -15,7 +17,7 @@ export function HomePage() {
   const location = useLocation()
 
   const state = location.state as HomeLocationState | null
-  const activeLobby = state?.joinLobby ? null : loadActiveLobby()
+  const activeLobby = state?.joinLobby || state?.stayOnHome ? null : loadActiveLobby()
 
   useEffect(() => {
     const state = location.state as HomeLocationState | null

@@ -47,6 +47,8 @@ If **Start Game** fails to restart a lobby after game over, run [`supabase/remat
 
 If the join list keeps showing old empty lobbies after hosts leave, run [`supabase/lobby-delete-waiting.sql`](./supabase/lobby-delete-waiting.sql) once in the SQL Editor.
 
+For **leave mid-game and rejoin next round**, run [`supabase/lobby-member-rejoin.sql`](./supabase/lobby-member-rejoin.sql) once in the SQL Editor.
+
 **Multiplayer lobbies** use a lightweight **guest session** (Supabase anonymous auth) when someone is not signed in — no email or password needed for create/join. Optional: sign in on Profile for a display name and avatar that show in the lobby.
 
 In Supabase **Authentication → Providers**, enable **Anonymous sign-ins**.

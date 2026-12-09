@@ -3,7 +3,12 @@ import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
 import { getDisplayName } from './auth'
 import type { LatLngGuess } from '../components/game/GameGuessMap'
 import { normalizeLobbyCode } from './lobby'
-import { fetchLobbyMembers, fetchLobbyRoom } from './lobbyApi'
+import {
+  fetchLobbyMembers,
+  fetchLobbyRoom,
+  memberParticipatesInRound,
+  type LobbyMember,
+} from './lobbyApi'
 
 export type RoundGuessRow = {
   userId: string
@@ -109,7 +114,7 @@ export async function advanceLobbyRound(
 
   const members = await fetchLobbyMembers(code)
   const guesses = await fetchRoundGuesses(code, room.currentRound)
-  if (!allLobbyMembersSubmitted(members, guesses)) {
+  if (!allLobbyMembersSubmitted(members, guesses, room.currentRound)) {
     return {
       nextRound: room.currentRound,
       finished: false,
@@ -266,33 +271,39 @@ export type RoundRevealRow = {
   points: number
   distanceM: number | null
   hasSubmitted: boolean
+  awayThisRound: boolean
 }
 
 /** One row per lobby member; merges in round guesses when present. */
 export function allLobbyMembersSubmitted(
-  members: readonly { userId: string }[],
+  members: readonly Pick<LobbyMember, 'userId' | 'rejoinFromRound'>[],
   guesses: readonly RoundGuessRow[],
+  roundIndex: number,
 ): boolean {
-  if (members.length === 0) return false
+  const active = members.filter((member) => memberParticipatesInRound(member, roundIndex))
+  if (active.length === 0) return false
   const submitted = new Set(guesses.map((row) => row.userId))
-  return members.every((member) => submitted.has(member.userId))
+  return active.every((member) => submitted.has(member.userId))
 }
 
 export function mergeRoundReveal(
-  members: readonly { userId: string; displayName: string }[],
+  members: readonly Pick<LobbyMember, 'userId' | 'displayName' | 'rejoinFromRound'>[],
   guesses: readonly RoundGuessRow[],
+  roundIndex: number,
 ): RoundRevealRow[] {
   const guessByUser = new Map(guesses.map((row) => [row.userId, row]))
 
   return members.map((member) => {
     const row = guessByUser.get(member.userId)
+    const awayThisRound = !memberParticipatesInRound(member, roundIndex)
     return {
       userId: member.userId,
       displayName: member.displayName,
       guess: row?.guess ?? null,
       points: row?.points ?? 0,
       distanceM: row?.distanceM ?? null,
-      hasSubmitted: row != null,
+      hasSubmitted: awayThisRound || row != null,
+      awayThisRound,
     }
   })
 }

@@ -6,6 +6,7 @@ import {
   generateLobbyCode,
   isValidLobbyCode,
   normalizeLobbyCode,
+  saveActiveLobby,
   type LobbyNavigationState,
 } from './lobby'
 
@@ -14,6 +15,8 @@ export type LobbyMember = {
   displayName: string
   avatarUrl: string | null
   isHost: boolean
+  /** First round index (0-based) this member plays after a mid-game absence. */
+  rejoinFromRound: number | null
 }
 
 export type LobbyRoom = LobbyNavigationState & {
@@ -41,6 +44,7 @@ type LobbyMemberRow = {
   display_name: string
   avatar_url: string | null
   is_host: boolean
+  rejoin_from_round: number | null
 }
 
 function memberPayload(user: User) {
@@ -71,7 +75,16 @@ function rowToMember(row: LobbyMemberRow): LobbyMember {
     displayName: row.display_name,
     avatarUrl: row.avatar_url,
     isHost: row.is_host,
+    rejoinFromRound:
+      typeof row.rejoin_from_round === 'number' ? row.rejoin_from_round : null,
   }
+}
+
+export function memberParticipatesInRound(
+  member: Pick<LobbyMember, 'rejoinFromRound'>,
+  roundIndex: number,
+): boolean {
+  return member.rejoinFromRound == null || member.rejoinFromRound <= roundIndex
 }
 
 export async function fetchLobbyRoom(code: string): Promise<LobbyRoom | null> {
@@ -163,12 +176,52 @@ export async function fetchJoinableLobbies(limit = 40): Promise<JoinableLobby[]>
     })
 }
 
+/** Steps out until the next round while a match is in progress (stays on the roster). */
+export async function markMemberAbsentUntilNextRound(
+  code: string,
+  userId: string,
+): Promise<string | null> {
+  if (!isSupabaseConfigured) return null
+
+  const normalized = normalizeLobbyCode(code)
+  const room = await fetchLobbyRoom(normalized)
+  if (!room || room.status !== 'playing' || room.gamePhase === 'finished') return null
+
+  const supabase = getSupabase()
+  const nextRoundIndex = room.currentRound + 1
+  const { error } = await supabase
+    .from('lobby_members')
+    .update({ rejoin_from_round: nextRoundIndex })
+    .eq('lobby_code', normalized)
+    .eq('user_id', userId)
+
+  return error?.message ?? null
+}
+
+export async function clearMemberRejoinRound(code: string, userId: string): Promise<string | null> {
+  if (!isSupabaseConfigured) return null
+
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  const { error } = await supabase
+    .from('lobby_members')
+    .update({ rejoin_from_round: null })
+    .eq('lobby_code', normalized)
+    .eq('user_id', userId)
+
+  return error?.message ?? null
+}
+
 export async function leaveOnlineLobby(code: string, userId: string): Promise<string | null> {
   if (!isSupabaseConfigured) return null
 
   const normalized = normalizeLobbyCode(code)
   const room = await fetchLobbyRoom(normalized)
   if (!room) return null
+
+  if (room.status === 'playing' && room.gamePhase !== 'finished') {
+    return markMemberAbsentUntilNextRound(normalized, userId)
+  }
 
   const supabase = getSupabase()
   const { error: memberError } = await supabase
@@ -200,7 +253,7 @@ export async function fetchLobbyMembers(code: string): Promise<LobbyMember[]> {
   const normalized = normalizeLobbyCode(code)
   const { data, error } = await supabase
     .from('lobby_members')
-    .select('user_id, display_name, avatar_url, is_host')
+    .select('user_id, display_name, avatar_url, is_host, rejoin_from_round')
     .eq('lobby_code', normalized)
     .order('is_host', { ascending: false })
     .order('joined_at', { ascending: true })
@@ -294,12 +347,20 @@ export async function joinOnlineLobby(
   if (!room) {
     return { lobby: null, error: 'Lobby not found. Check the code and try again.' }
   }
-  if (room.status !== 'waiting') {
-    return { lobby: null, error: 'This game has already started.' }
-  }
-
   const members = await fetchLobbyMembers(code)
   const alreadyJoined = members.some((member) => member.userId === user.id)
+
+  if (room.status !== 'waiting') {
+    if (room.gamePhase === 'finished') {
+      return { lobby: null, error: 'This game has ended. Wait for a rematch in the lobby.' }
+    }
+    if (!alreadyJoined) {
+      return { lobby: null, error: 'This game is in progress. You need an invite from the host.' }
+    }
+    saveActiveLobby(lobbyRoomToNavigation(room))
+    return { lobby: room, error: null }
+  }
+
   if (!alreadyJoined && members.length >= 5) {
     return { lobby: null, error: 'This lobby is full.' }
   }
@@ -345,6 +406,12 @@ export async function startOnlineGame(
     .delete()
     .eq('lobby_code', normalized)
   if (clearError) return clearError.message
+
+  const { error: resetRejoinError } = await supabase
+    .from('lobby_members')
+    .update({ rejoin_from_round: null })
+    .eq('lobby_code', normalized)
+  if (resetRejoinError) return resetRejoinError.message
 
   let update = supabase
     .from('lobbies')
