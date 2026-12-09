@@ -190,6 +190,8 @@ export function LobbyPage() {
         hostId: user?.id ?? '',
         status: 'playing' as const,
         locationIds: null,
+        currentRound: 0,
+        gamePhase: 'playing' as const,
       }),
       status: 'playing',
       locationIds,

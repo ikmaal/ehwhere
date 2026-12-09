@@ -8,6 +8,12 @@ import { CARTO_TILE_ATTRIBUTION, getCartoLightTileUrl } from '../../utils/carto'
 
 export type LatLngGuess = { lat: number; lng: number }
 
+export type MapPlayerPin = {
+  userId: string
+  guess: LatLngGuess
+  color: string
+}
+
 const GUESS_MARKER_STYLE: L.CircleMarkerOptions = {
   radius: 9,
   color: '#dc2626',
@@ -26,15 +32,16 @@ const ACTUAL_MARKER_STYLE: L.CircleMarkerOptions = {
 
 type GameGuessMapProps = {
   guess: LatLngGuess | null
+  playerPins?: MapPlayerPin[]
   actual?: LatLngGuess | null
   onGuess: (guess: LatLngGuess) => void
   interactive: boolean
-  /** Bumps when the map container is shown (e.g. modal open) for Leaflet layout. */
   layoutKey?: string
 }
 
 export function GameGuessMap({
   guess,
+  playerPins = [],
   actual,
   onGuess,
   interactive,
@@ -43,6 +50,7 @@ export function GameGuessMap({
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const guessMarkerRef = useRef<L.CircleMarker | null>(null)
+  const playerMarkersRef = useRef<L.CircleMarker[]>([])
   const actualMarkerRef = useRef<L.CircleMarker | null>(null)
   const lineRef = useRef<L.Polyline | null>(null)
   const onGuessRef = useRef(onGuess)
@@ -84,6 +92,7 @@ export function GameGuessMap({
       map.remove()
       mapRef.current = null
       guessMarkerRef.current = null
+      playerMarkersRef.current = []
       actualMarkerRef.current = null
       lineRef.current = null
     }
@@ -112,6 +121,10 @@ export function GameGuessMap({
       guessMarkerRef.current.remove()
       guessMarkerRef.current = null
     }
+    for (const marker of playerMarkersRef.current) {
+      marker.remove()
+    }
+    playerMarkersRef.current = []
     if (actualMarkerRef.current) {
       actualMarkerRef.current.remove()
       actualMarkerRef.current = null
@@ -121,11 +134,26 @@ export function GameGuessMap({
       lineRef.current = null
     }
 
-    if (guess) {
+    const revealMode = playerPins.length > 0
+
+    if (!revealMode && guess) {
       guessMarkerRef.current = L.circleMarker(
         [guess.lat, guess.lng],
         GUESS_MARKER_STYLE,
       ).addTo(map)
+    }
+
+    if (revealMode) {
+      for (const pin of playerPins) {
+        const marker = L.circleMarker([pin.guess.lat, pin.guess.lng], {
+          radius: 9,
+          color: pin.color,
+          fillColor: pin.color,
+          fillOpacity: 1,
+          weight: 2,
+        }).addTo(map)
+        playerMarkersRef.current.push(marker)
+      }
     }
 
     if (actual) {
@@ -135,7 +163,7 @@ export function GameGuessMap({
       ).addTo(map)
       actualMarkerRef.current.bringToFront()
 
-      if (guess) {
+      if (!revealMode && guess) {
         lineRef.current = L.polyline(
           [
             [guess.lat, guess.lng],
@@ -147,7 +175,11 @@ export function GameGuessMap({
       }
 
       const boundsPoints: L.LatLngExpression[] = [[actual.lat, actual.lng]]
-      if (guess) {
+      if (revealMode) {
+        for (const pin of playerPins) {
+          boundsPoints.push([pin.guess.lat, pin.guess.lng])
+        }
+      } else if (guess) {
         boundsPoints.push([guess.lat, guess.lng])
       }
       if (boundsPoints.length === 1) {
@@ -156,7 +188,7 @@ export function GameGuessMap({
         map.fitBounds(L.latLngBounds(boundsPoints), { padding: [56, 56], maxZoom: 16 })
       }
     }
-  }, [guess, actual])
+  }, [guess, playerPins, actual])
 
   useEffect(() => {
     const map = mapRef.current

@@ -1,12 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MapPin, Timer } from 'lucide-react'
+import { ArrowLeft, Crown, MapPin, Timer } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import { GameGuessModal } from '../components/game/GameGuessModal'
 import type { LatLngGuess } from '../components/game/GameGuessMap'
 import { GameStreetView } from '../components/game/GameStreetView'
 import type { SingaporeLocation } from '../data/singaporeLocations'
+import { useAuth } from '../contexts/AuthContext'
+import { isSupabaseConfigured } from '../lib/supabase'
 import { distanceMeters, formatDistance, scoreFromDistance } from '../utils/geo'
+import {
+  advanceLobbyRound,
+  colorForPlayer,
+  fetchGameLeaderboard,
+  fetchRoundGuesses,
+  subscribeLobbyGame,
+  submitRoundGuess,
+  type PlayerTotalScore,
+  type RoundGuessRow,
+} from '../utils/gameApi'
 import {
   loadActiveGame,
   resolveRoundLocations,
@@ -35,9 +47,11 @@ function useGameConfig(): GameNavigationState | null {
 
 export function GamePage() {
   const navigate = useNavigate()
+  const { user, ensureLobbySession } = useAuth()
   const config = useGameConfig()
 
   const roundLocations = useMemo(() => (config ? resolveRoundLocations(config) : []), [config])
+  const isMultiplayer = Boolean(config?.code) && isSupabaseConfigured
 
   const [roundIndex, setRoundIndex] = useState(0)
   const [totalScore, setTotalScore] = useState(0)
@@ -47,13 +61,75 @@ export function GamePage() {
   const [roundResult, setRoundResult] = useState<RoundResult | null>(null)
   const [timeLeft, setTimeLeft] = useState(() => (config?.timeMinutes ?? 3) * 60)
   const [results, setResults] = useState<RoundResult[]>([])
+  const [hostId, setHostId] = useState<string | null>(null)
+  const [roundGuesses, setRoundGuesses] = useState<RoundGuessRow[]>([])
+  const [leaderboard, setLeaderboard] = useState<PlayerTotalScore[]>([])
+  const [syncError, setSyncError] = useState<string | null>(null)
 
   const currentLocation = roundLocations[roundIndex] ?? null
   const totalRounds = roundLocations.length
   const guessRef = useRef<LatLngGuess | null>(null)
   const roundEndingRef = useRef(false)
+  const roundIndexRef = useRef(roundIndex)
 
   guessRef.current = guess
+  roundIndexRef.current = roundIndex
+
+  const isHost = !isMultiplayer || (user?.id != null && user.id === hostId)
+
+  const resetForRound = useCallback(
+    (nextRoundIndex: number) => {
+      roundEndingRef.current = false
+      setRoundIndex(nextRoundIndex)
+      setGuess(null)
+      setGuessModalOpen(false)
+      setRoundResult(null)
+      setRoundGuesses([])
+      setTimeLeft((config?.timeMinutes ?? 3) * 60)
+      setPhase('playing')
+    },
+    [config?.timeMinutes],
+  )
+
+  useEffect(() => {
+    if (!isMultiplayer || !config?.code) return
+    void ensureLobbySession()
+  }, [config?.code, ensureLobbySession, isMultiplayer])
+
+  useEffect(() => {
+    if (!isMultiplayer || !config?.code) return
+
+    return subscribeLobbyGame(config.code, (sync) => {
+      setHostId(sync.hostId)
+      if (sync.gamePhase === 'finished') {
+        void fetchGameLeaderboard(config.code!).then((board) => {
+          setLeaderboard(board)
+          setPhase('finished')
+          setGuessModalOpen(false)
+        })
+        return
+      }
+      if (sync.currentRound !== roundIndexRef.current) {
+        resetForRound(sync.currentRound)
+      }
+    })
+  }, [config?.code, isMultiplayer, resetForRound])
+
+  useEffect(() => {
+    if (!isMultiplayer || phase !== 'result' || !config?.code) return
+
+    const loadGuesses = () => {
+      void fetchRoundGuesses(config.code!, roundIndex).then(setRoundGuesses)
+    }
+    loadGuesses()
+    const timer = window.setInterval(loadGuesses, 2500)
+    return () => window.clearInterval(timer)
+  }, [config?.code, isMultiplayer, phase, roundIndex])
+
+  useEffect(() => {
+    if (!isMultiplayer || phase !== 'finished' || !config?.code) return
+    void fetchGameLeaderboard(config.code).then(setLeaderboard)
+  }, [config?.code, isMultiplayer, phase])
 
   const finishRound = useCallback(
     (nextGuess: LatLngGuess | null) => {
@@ -79,8 +155,22 @@ export function GamePage() {
       setResults((prev) => [...prev, result])
       setTotalScore((score) => score + points)
       setPhase('result')
+
+      if (isMultiplayer && config?.code && user) {
+        void submitRoundGuess(
+          config.code,
+          roundIndex,
+          user,
+          nextGuess,
+          points,
+          Number.isFinite(distanceM) ? distanceM : null,
+        ).then((error) => {
+          if (error) setSyncError(error)
+        })
+        void fetchRoundGuesses(config.code, roundIndex).then(setRoundGuesses)
+      }
     },
-    [currentLocation],
+    [config?.code, currentLocation, isMultiplayer, roundIndex, user],
   )
 
   useEffect(() => {
@@ -113,14 +203,55 @@ export function GamePage() {
   const minutes = Math.floor(timeLeft / 60)
   const seconds = String(timeLeft % 60).padStart(2, '0')
 
-  function handleSubmitGuess() {
-    if (!guess || phase !== 'playing') return
-    finishRound(guess)
-  }
+  const playerPins = roundGuesses
+    .filter((row): row is RoundGuessRow & { guess: LatLngGuess } => Boolean(row.guess))
+    .map((row, index) => ({
+      userId: row.userId,
+      guess: row.guess,
+      color: colorForPlayer(row.userId, user?.id === row.userId, index),
+    }))
 
-  function handleNextRound() {
+  const playerResults =
+    isMultiplayer && phase === 'result'
+      ? roundGuesses.map((row, index) => ({
+          userId: row.userId,
+          displayName: row.displayName,
+          points: row.points,
+          distanceLabel: row.guess
+            ? formatDistance(row.distanceM ?? 0)
+            : 'No guess — time ran out',
+          color: colorForPlayer(row.userId, user?.id === row.userId, index),
+          isYou: user?.id === row.userId,
+        }))
+      : []
+
+  const useMultiReveal = isMultiplayer && phase === 'result' && playerPins.length > 0
+
+  async function handleNextRound() {
     setGuessModalOpen(false)
     const isLast = roundIndex >= totalRounds - 1
+
+    if (isMultiplayer && config?.code && user && isHost) {
+      const lobbyCode = config.code
+      const { error, finished, nextRound } = await advanceLobbyRound(
+        lobbyCode,
+        user.id,
+        totalRounds,
+      )
+      if (error) {
+        setSyncError(error)
+        return
+      }
+      if (finished) {
+        const board = await fetchGameLeaderboard(lobbyCode)
+        setLeaderboard(board)
+        setPhase('finished')
+        return
+      }
+      resetForRound(nextRound)
+      return
+    }
+
     if (isLast) {
       setPhase('finished')
       return
@@ -131,10 +262,17 @@ export function GamePage() {
     setPhase('playing')
   }
 
+  function handleSubmitGuess() {
+    if (!guess || phase !== 'playing') return
+    finishRound(guess)
+  }
+
   function openGuessModal() {
     if (phase !== 'playing') return
     setGuessModalOpen(true)
   }
+
+  const winner = leaderboard[0] ?? null
 
   return (
     <div className="phone phone--game">
@@ -160,6 +298,8 @@ export function GamePage() {
           ) : null}
         </header>
 
+        {syncError ? <p className="game-sync-error">{syncError}</p> : null}
+
         {phase !== 'finished' && currentLocation ? (
           <div className="game-play">
             <GameStreetView location={currentLocation} />
@@ -178,6 +318,8 @@ export function GamePage() {
           key={`round-map-${roundIndex}`}
           open={guessModalOpen && phase !== 'finished'}
           guess={phase === 'result' ? (roundResult?.guess ?? null) : guess}
+          playerPins={useMultiReveal ? playerPins : []}
+          playerResults={playerResults}
           actual={
             phase === 'result' && currentLocation
               ? { lat: currentLocation.lat, lng: currentLocation.lng }
@@ -188,23 +330,26 @@ export function GamePage() {
           onSubmit={handleSubmitGuess}
           readOnly={phase === 'result'}
           pointsLabel={
-            phase === 'result' && roundResult
+            phase === 'result' && roundResult && !useMultiReveal
               ? `${roundResult.points.toLocaleString()} points`
-              : null
+              : phase === 'result' && roundResult && useMultiReveal
+                ? `${roundResult.points.toLocaleString()} points (you)`
+                : null
           }
           distanceLabel={
-            phase === 'result' && roundResult
+            phase === 'result' && roundResult && !useMultiReveal
               ? roundResult.guess
                 ? formatDistance(roundResult.distanceM)
                 : 'No guess — time ran out'
               : null
           }
           locationLabel={phase === 'result' ? roundResult?.location.label : null}
-          onNextRound={phase === 'result' ? handleNextRound : undefined}
+          onNextRound={phase === 'result' && (isHost || !isMultiplayer) ? handleNextRound : undefined}
           nextRoundLabel={roundIndex >= totalRounds - 1 ? 'See results' : 'Next round'}
+          waitingForHost={phase === 'result' && isMultiplayer && !isHost}
         />
 
-        {phase === 'result' && roundResult ? (
+        {phase === 'result' && roundResult && !guessModalOpen ? (
           <div className="game-result-sheet" role="dialog" aria-modal="true">
             <h2 className="game-result-sheet__title">
               {roundResult.points.toLocaleString()} points
@@ -215,33 +360,61 @@ export function GamePage() {
                 : 'No guess — time ran out'}
             </p>
             <p className="game-result-sheet__label">{roundResult.location.label}</p>
-            {!guessModalOpen ? (
-              <button
-                type="button"
-                className="game-result-sheet__map-btn"
-                onClick={() => setGuessModalOpen(true)}
-              >
-                View on map
-              </button>
-            ) : null}
-            <button type="button" className="game-result-sheet__next" onClick={handleNextRound}>
-              {roundIndex >= totalRounds - 1 ? 'See results' : 'Next round'}
+            <button
+              type="button"
+              className="game-result-sheet__map-btn"
+              onClick={() => setGuessModalOpen(true)}
+            >
+              View on map
             </button>
+            {isMultiplayer && !isHost ? (
+              <p className="game-guess-modal__waiting-host">Waiting for the host to continue…</p>
+            ) : (
+              <button type="button" className="game-result-sheet__next" onClick={handleNextRound}>
+                {roundIndex >= totalRounds - 1 ? 'See results' : 'Next round'}
+              </button>
+            )}
           </div>
         ) : null}
 
         {phase === 'finished' ? (
           <section className="game-finish">
             <h1 className="game-finish__title">Game over</h1>
-            <p className="game-finish__score">{totalScore.toLocaleString()} points</p>
-            <ul className="game-finish__list">
-              {results.map((result, index) => (
-                <li key={result.location.id}>
-                  <span>Round {index + 1}</span>
-                  <span>{result.points.toLocaleString()} pts</span>
-                </li>
-              ))}
-            </ul>
+            {isMultiplayer && winner ? (
+              <>
+                <p className="game-finish__winner">
+                  <Crown size={22} strokeWidth={2} />
+                  {winner.displayName} wins!
+                </p>
+                <p className="game-finish__score">{winner.totalPoints.toLocaleString()} points</p>
+                <ul className="game-finish__list game-finish__list--standings">
+                  {leaderboard.map((player, index) => (
+                    <li
+                      key={player.userId}
+                      className={index === 0 ? 'game-finish__standing--winner' : undefined}
+                    >
+                      <span>
+                        {index + 1}. {player.displayName}
+                        {user?.id === player.userId ? ' (you)' : ''}
+                      </span>
+                      <span>{player.totalPoints.toLocaleString()} pts</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <>
+                <p className="game-finish__score">{totalScore.toLocaleString()} points</p>
+                <ul className="game-finish__list">
+                  {results.map((result, index) => (
+                    <li key={result.location.id}>
+                      <span>Round {index + 1}</span>
+                      <span>{result.points.toLocaleString()} pts</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <button type="button" className="game-finish__btn" onClick={() => navigate('/lobby')}>
               Back to lobby
             </button>

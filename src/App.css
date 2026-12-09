@@ -2026,11 +2026,90 @@
   color: #1a1c1f;
 }
 
+.game-sync-error {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b54708;
+  background: #fffaeb;
+  text-align: center;
+}
+
+.game-guess-modal__players {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.game-guess-modal__player-row {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #f0f2f5;
+  font-size: 12px;
+  font-weight: 600;
+  color: #35393f;
+}
+
+.game-guess-modal__player-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.game-guess-modal__player-name {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-guess-modal__player-score {
+  font-size: 11px;
+  font-weight: 600;
+  color: #5c6370;
+  white-space: nowrap;
+}
+
+.game-guess-modal__waiting-host {
+  margin: 0;
+  padding: 14px 12px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #5c6370;
+}
+
+.game-finish__winner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #1a1c1f;
+}
+
+.game-finish__winner svg {
+  color: #e8b923;
+}
+
 .game-finish__score {
   margin: 0 0 20px;
   font-size: 34px;
   font-weight: 800;
   color: #1e3a5f;
+}
+
+.game-finish__list--standings .game-finish__standing--winner {
+  color: #1e3a5f;
+  font-weight: 800;
 }
 
 .game-finish__list {

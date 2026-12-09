@@ -35,7 +35,8 @@ Restart `npm run dev` after changing env vars.
 4. **SQL Editor** — run [`supabase/schema.sql`](./supabase/schema.sql) to create the `profiles` table and auto-fill display names on sign-up.
 5. **SQL Editor** — run [`supabase/storage.sql`](./supabase/storage.sql) to enable profile picture uploads (`avatars` bucket).
 6. **SQL Editor** — run [`supabase/lobbies.sql`](./supabase/lobbies.sql) for online lobby codes, player rosters, and shared game start.
-7. **SQL Editor** — run [`supabase/lobbies-realtime.sql`](./supabase/lobbies-realtime.sql) so roster and game-start updates are instant (optional; the app also polls every few seconds).
+7. **SQL Editor** — run [`supabase/game.sql`](./supabase/game.sql) for per-round guesses, synced next round, and final standings.
+8. **SQL Editor** — run [`supabase/lobbies-realtime.sql`](./supabase/lobbies-realtime.sql) so roster and game-start updates are instant (optional; the app also polls every few seconds).
 
 If saving a profile says **permission denied for table profiles**, run [`supabase/fix-profiles-permissions.sql`](./supabase/fix-profiles-permissions.sql) once in the SQL Editor.
 

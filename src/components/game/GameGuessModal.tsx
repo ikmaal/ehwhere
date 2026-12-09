@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
 import { isCartoConfigured } from '../../utils/carto'
-import { GameGuessMap, type LatLngGuess } from './GameGuessMap'
+import { GameGuessMap, type LatLngGuess, type MapPlayerPin } from './GameGuessMap'
+
+export type PlayerRevealRow = {
+  userId: string
+  displayName: string
+  points: number
+  distanceLabel: string
+  color: string
+  isYou: boolean
+}
 
 type GameGuessModalProps = {
   open: boolean
@@ -16,6 +25,9 @@ type GameGuessModalProps = {
   locationLabel?: string | null
   onNextRound?: () => void
   nextRoundLabel?: string
+  playerPins?: MapPlayerPin[]
+  playerResults?: PlayerRevealRow[]
+  waitingForHost?: boolean
 }
 
 export function GameGuessModal({
@@ -32,6 +44,9 @@ export function GameGuessModal({
   locationLabel = null,
   onNextRound,
   nextRoundLabel = 'Next round',
+  playerPins = [],
+  playerResults = [],
+  waitingForHost = false,
 }: GameGuessModalProps) {
   const [mapReady, setMapReady] = useState(false)
 
@@ -71,6 +86,26 @@ export function GameGuessModal({
             {locationLabel ? (
               <p className="game-guess-modal__reveal-place">{locationLabel}</p>
             ) : null}
+            {playerResults.length > 0 ? (
+              <ul className="game-guess-modal__players">
+                {playerResults.map((row) => (
+                  <li key={row.userId} className="game-guess-modal__player-row">
+                    <span
+                      className="game-guess-modal__player-swatch"
+                      style={{ backgroundColor: row.color }}
+                      aria-hidden
+                    />
+                    <span className="game-guess-modal__player-name">
+                      {row.displayName}
+                      {row.isYou ? ' (you)' : ''}
+                    </span>
+                    <span className="game-guess-modal__player-score">
+                      {row.points.toLocaleString()} pts · {row.distanceLabel}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         ) : (
           <p className="game-guess-modal__hint">Tap the map to drop your pin</p>
@@ -88,7 +123,8 @@ export function GameGuessModal({
         <div className="game-guess-modal__map">
           {mapReady ? (
             <GameGuessMap
-              guess={guess}
+              guess={playerPins.length > 0 ? null : guess}
+              playerPins={readOnly ? playerPins : []}
               actual={actual}
               onGuess={onGuess}
               interactive={!readOnly}
@@ -104,7 +140,10 @@ export function GameGuessModal({
               : 'game-guess-modal__actions'
           }
         >
-          {readOnly && onNextRound ? (
+          {readOnly && waitingForHost ? (
+            <p className="game-guess-modal__waiting-host">Waiting for the host to continue…</p>
+          ) : null}
+          {readOnly && onNextRound && !waitingForHost ? (
             <button type="button" className="game-guess-modal__submit" onClick={onNextRound}>
               {nextRoundLabel}
             </button>
