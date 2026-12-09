@@ -5,7 +5,7 @@ import { ProfileAccountView } from '../components/ProfileAccountView'
 import { useAuth } from '../contexts/AuthContext'
 import { formatAuthError, isRegisteredUser } from '../utils/auth'
 
-const signInHeroUrl = `${import.meta.env.BASE_URL}sign_in_hero.jpg`
+const signInHeroUrl = `${import.meta.env.BASE_URL}ehwhere_signin.jpg`
 const skylineUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 
 export function ProfilePage() {
