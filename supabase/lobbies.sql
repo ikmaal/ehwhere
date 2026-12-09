@@ -54,6 +54,19 @@ create policy "Members can read lobby roster"
   to authenticated
   using (true);
 
+create or replace function public.lobby_member_count(p_code text)
+returns integer
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select count(*)::integer from public.lobby_members where lobby_code = p_code;
+$$;
+
+revoke all on function public.lobby_member_count(text) from public;
+grant execute on function public.lobby_member_count(text) to authenticated;
+
 create policy "Users can join waiting lobbies"
   on public.lobby_members
   for insert
@@ -67,10 +80,20 @@ create policy "Users can join waiting lobbies"
         and lobby.status = 'waiting'
     )
     and (
-      select count(*)::integer
-      from public.lobby_members as member
-      where member.lobby_code = lobby_code
-    ) < 5
+      (
+        is_host is true
+        and exists (
+          select 1
+          from public.lobbies as lobby
+          where lobby.code = lobby_code
+            and lobby.host_id = auth.uid()
+        )
+      )
+      or (
+        coalesce(is_host, false) = false
+        and public.lobby_member_count(lobby_code) < 5
+      )
+    )
   );
 
 create policy "Users can leave a lobby"

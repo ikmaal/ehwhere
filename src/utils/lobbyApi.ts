@@ -105,13 +105,25 @@ export async function fetchLobbyMembers(code: string): Promise<LobbyMember[]> {
   return (data as LobbyMemberRow[]).map(rowToMember)
 }
 
+async function getSessionUser(): Promise<User | null> {
+  const supabase = getSupabase()
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  return session?.user ?? null
+}
+
 async function insertHostMember(code: string, user: User) {
   const supabase = getSupabase()
+  const sessionUser = (await getSessionUser()) ?? user
   const { error } = await supabase.from('lobby_members').insert({
     lobby_code: code,
-    ...memberPayload(user),
+    ...memberPayload(sessionUser),
     is_host: true,
   })
+  if (error?.message?.toLowerCase().includes('row-level security')) {
+    return 'Could not add you to the lobby. In Supabase SQL Editor, run supabase/fix-lobby-members-rls.sql once.'
+  }
   return error?.message ?? null
 }
 
@@ -196,7 +208,10 @@ export async function joinOnlineLobby(
       is_host: false,
     })
     if (error) {
-      return { lobby: null, error: error.message }
+      const message = error.message?.toLowerCase().includes('row-level security')
+        ? 'Could not join the lobby. In Supabase SQL Editor, run supabase/fix-lobby-members-rls.sql once.'
+        : error.message
+      return { lobby: null, error: message }
     }
   }
 
