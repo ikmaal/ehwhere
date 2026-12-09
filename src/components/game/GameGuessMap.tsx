@@ -55,6 +55,7 @@ export function GameGuessMap({
   const lineRef = useRef<L.Polyline | null>(null)
   const onGuessRef = useRef(onGuess)
   const interactiveRef = useRef(interactive)
+  const revealBoundsFittedRef = useRef(false)
 
   onGuessRef.current = onGuess
   interactiveRef.current = interactive
@@ -174,21 +175,30 @@ export function GameGuessMap({
         lineRef.current.bringToBack()
       }
 
-      const boundsPoints: L.LatLngExpression[] = [[actual.lat, actual.lng]]
-      if (revealMode) {
-        for (const pin of playerPins) {
-          boundsPoints.push([pin.guess.lat, pin.guess.lng])
+      if (!revealBoundsFittedRef.current) {
+        const boundsPoints: L.LatLngExpression[] = [[actual.lat, actual.lng]]
+        if (revealMode) {
+          for (const pin of playerPins) {
+            boundsPoints.push([pin.guess.lat, pin.guess.lng])
+          }
+        } else if (guess) {
+          boundsPoints.push([guess.lat, guess.lng])
         }
-      } else if (guess) {
-        boundsPoints.push([guess.lat, guess.lng])
+        if (boundsPoints.length === 1) {
+          map.setView(boundsPoints[0]!, 15)
+        } else {
+          map.fitBounds(L.latLngBounds(boundsPoints), { padding: [56, 56], maxZoom: 16 })
+        }
+        revealBoundsFittedRef.current = true
       }
-      if (boundsPoints.length === 1) {
-        map.setView(boundsPoints[0]!, 15)
-      } else {
-        map.fitBounds(L.latLngBounds(boundsPoints), { padding: [56, 56], maxZoom: 16 })
-      }
+    } else {
+      revealBoundsFittedRef.current = false
     }
   }, [guess, playerPins, actual])
+
+  useEffect(() => {
+    revealBoundsFittedRef.current = false
+  }, [layoutKey])
 
   useEffect(() => {
     const map = mapRef.current

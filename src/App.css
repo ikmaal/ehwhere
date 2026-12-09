@@ -44,6 +44,11 @@
   overflow: hidden;
 }
 
+.phone__scroll > .screen.screen--join-lobby {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 .screen {
   padding: 48px 24px 24px;
 }
@@ -52,7 +57,7 @@
   min-height: 0;
 }
 
-.screen--with-nav:not(.screen--home):not(.screen--create-lobby):not(.screen--lobby):not(.screen--sign-in):not(.screen--sign-up) {
+.screen--with-nav:not(.screen--home):not(.screen--create-lobby):not(.screen--lobby):not(.screen--join-lobby):not(.screen--sign-in):not(.screen--sign-up) {
   padding-bottom: 100px;
 }
 
@@ -840,8 +845,230 @@
   line-height: 1.35;
 }
 
-.phone:has(.screen--lobby) {
+.phone:has(.screen--lobby),
+.phone:has(.screen--join-lobby) {
   background: #ffffff;
+}
+
+.screen--join-lobby {
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px 24px;
+  background: #f8f9fa;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.screen--join-lobby.screen--with-nav {
+  padding-bottom: 100px;
+}
+
+.join-lobby-page-header {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  padding: 8px 0 0;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8f9fa;
+}
+
+.join-lobby-page-header__back,
+.join-lobby-page-header__refresh {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid #e8e8e8;
+  background: #ffffff;
+  color: #2a2f38;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.join-lobby-page-header__refresh:disabled {
+  opacity: 0.45;
+}
+
+.join-lobby-page-header__spacer {
+  width: 40px;
+  height: 40px;
+}
+
+.join-lobby-page-header__title {
+  margin: 0;
+  text-align: center;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 18px;
+  font-weight: 800;
+  color: #1a1c1f;
+}
+
+.join-lobby-page-intro {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  color: #6d737b;
+  text-align: center;
+}
+
+.join-lobby-list-section {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 12px;
+  border-radius: 22px;
+  background: #ffffff;
+  border: 1px solid #ececec;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+
+.join-lobby-list-section .join-lobby-list {
+  max-height: min(40vh, 280px);
+  overflow-y: auto;
+}
+
+.join-lobby-list-section__title {
+  margin: 0 0 12px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 15px;
+  font-weight: 700;
+  color: #1a1c1f;
+}
+
+.join-lobby-list-empty {
+  margin: 0;
+  padding: 22px 14px;
+  border-radius: 16px;
+  background: #f6f7f8;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #5c6370;
+  text-align: center;
+}
+
+.join-lobby-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.join-lobby-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 12px 12px 14px;
+  text-align: left;
+  border: 1px solid #eef0f3;
+  border-radius: 16px;
+  background: #fafafa;
+  color: inherit;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.join-lobby-card:active:not(:disabled) {
+  background: #f3f4f6;
+  border-color: #e2e5ea;
+}
+
+.join-lobby-card:disabled {
+  opacity: 0.6;
+}
+
+.join-lobby-card__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.join-lobby-card__code {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #1e3a5f;
+}
+
+.join-lobby-card__meta {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #6d737b;
+}
+
+.join-lobby-card__aside {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.join-lobby-card__players {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e4f4e8;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2d4a38;
+}
+
+.join-lobby-card__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e3a5f;
+}
+
+.join-lobby-code-panel {
+  flex-shrink: 0;
+  padding: 16px 14px 14px;
+  border-radius: 22px;
+  background: #ffffff;
+  border: 1px solid #ececec;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+
+.join-lobby-code-field--page {
+  margin-bottom: 0;
+  border-color: #dfe3e8;
+  background: #fafafa;
+}
+
+.join-lobby-code-panel__title {
+  margin: 0 0 12px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 15px;
+  font-weight: 700;
+  color: #1a1c1f;
+}
+
+.join-lobby-code-panel__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.join-lobby-code-panel__submit {
+  margin-top: 0;
 }
 
 .screen--lobby {
@@ -899,7 +1126,8 @@
 .lobby-room-body {
   flex: 1 1 0;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding-top: 14px;
 }
 
@@ -926,7 +1154,17 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 28px;
+  margin-bottom: 20px;
+}
+
+.lobby-code-label {
+  margin: 0 0 8px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9aa0a8;
 }
 
 .lobby-code-card {
@@ -936,11 +1174,12 @@
   gap: 10px;
   width: auto;
   max-width: 100%;
-  padding: 14px 22px;
-  border-radius: 18px;
-  border: 1px solid #dddddd;
-  background: #ffffff;
+  padding: 16px 24px;
+  border-radius: 20px;
+  border: 1px solid #d8e8dc;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fcf9 100%);
   color: #1a1c1f;
+  box-shadow: 0 4px 16px rgba(30, 58, 95, 0.06);
 }
 
 .lobby-code-text {
@@ -955,16 +1194,24 @@
 .lobby-code-hint {
   display: block;
   min-height: 18px;
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 12px;
-  color: #6b9b78;
+  color: #7a8088;
   text-align: center;
 }
 
+.lobby-players-panel {
+  padding: 16px 12px 14px;
+  margin-bottom: 8px;
+  border-radius: 20px;
+  background: #f8f9fa;
+  border: 1px solid #ececec;
+}
+
 .lobby-players-count {
-  margin: 6px 0 16px;
+  margin: 0 0 14px;
   font-family: 'Plus Jakarta Sans', var(--font);
-  font-size: 15px;
+  font-size: 14px;
   color: #7a8088;
   text-align: center;
 }
@@ -1138,12 +1385,15 @@
 
 .lobby-waiting {
   margin: 0;
-  padding: 16px 12px;
-  text-align: center;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #f6f7f8;
   font-family: 'Plus Jakarta Sans', var(--font);
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.45;
   color: #5c6370;
+  text-align: center;
 }
 
 .lobby-room-error {

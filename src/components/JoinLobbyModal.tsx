@@ -2,14 +2,11 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Hash, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
-import { isSupabaseConfigured } from '../lib/supabase'
-import { joinOnlineLobby, lobbyRoomToNavigation } from '../utils/lobbyApi'
+import { joinLobbyWithCode } from '../utils/joinLobbyFlow'
 import {
-  findLobbyByCode,
   formatLobbyCodeInput,
   isValidLobbyCode,
   normalizeLobbyCode,
-  saveActiveLobby,
 } from '../utils/lobby'
 
 type JoinLobbyModalProps = {
@@ -20,7 +17,7 @@ type JoinLobbyModalProps = {
 
 export function JoinLobbyModal({ open, initialCode = '', onClose }: JoinLobbyModalProps) {
   const navigate = useNavigate()
-  const { ensureLobbySession } = useAuth()
+  const { user, ensureLobbySession } = useAuth()
   const titleId = useId()
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -53,38 +50,19 @@ export function JoinLobbyModal({ open, initialCode = '', onClose }: JoinLobbyMod
     setBusy(true)
     setError(null)
 
-    if (isSupabaseConfigured) {
-      const { user, error: sessionError } = await ensureLobbySession()
-      if (sessionError || !user) {
-        setBusy(false)
-        setError(sessionError ?? 'Could not join right now. Try again.')
-        return
-      }
-
-      const { lobby, error: joinError } = await joinOnlineLobby(normalized, user)
-      setBusy(false)
-      if (joinError || !lobby) {
-        setError(joinError ?? 'Lobby not found. Check the code and try again.')
-        return
-      }
-
-      const navigationState = lobbyRoomToNavigation(lobby)
-      saveActiveLobby(navigationState)
-      onClose()
-      navigate('/lobby', { state: navigationState })
-      return
-    }
-
-    const localLobby = findLobbyByCode(normalized)
+    const { lobby, error: joinError } = await joinLobbyWithCode(
+      normalized,
+      user,
+      ensureLobbySession,
+    )
     setBusy(false)
-    if (!localLobby) {
-      setError('Lobby not found. Check the code and try again.')
+    if (joinError || !lobby) {
+      setError(joinError ?? 'Lobby not found. Check the code and try again.')
       return
     }
 
-    saveActiveLobby(localLobby)
     onClose()
-    navigate('/lobby', { state: localLobby })
+    navigate('/lobby', { state: lobby })
   }
 
   return (

@@ -241,6 +241,7 @@ export function LobbyPage() {
         <p className="lobby-room-subtitle">Share the lobby code with your friends</p>
 
         <div className="lobby-code-wrap">
+          <p className="lobby-code-label">Lobby code</p>
           <button
             type="button"
             className="lobby-code-card"
@@ -250,36 +251,37 @@ export function LobbyPage() {
             <Copy size={18} strokeWidth={2} aria-hidden />
           </button>
           <span className="lobby-code-hint" aria-live="polite">
-            {copied ? 'Copied!' : ''}
+            {copied ? 'Copied to clipboard' : 'Tap to copy for friends'}
           </span>
         </div>
 
-        <p className="lobby-players-count">
-          Players <strong>{playerCount}</strong> / {MAX_PLAYERS}
-        </p>
-
-        <ul className="lobby-players">
-          {roster.map((player) => (
-            <li key={player.userId} className="lobby-player">
-              <img
-                className="lobby-player__avatar lobby-player__avatar--photo"
-                src={player.avatarUrl ?? defaultAvatarUrl}
-                alt=""
-                decoding="async"
-              />
-              {player.isHost ? <span className="lobby-player__badge">Host</span> : null}
-              <span className="lobby-player__name">{player.displayName}</span>
-            </li>
-          ))}
-          {Array.from({ length: emptySlots }, (_, index) => (
-            <li key={`invite-${index}`} className="lobby-player">
-              <button type="button" className="lobby-player__invite" aria-label="Invite player">
-                <Plus size={22} strokeWidth={2} />
-              </button>
-              <span className="lobby-player__name lobby-player__name--muted">Invite</span>
-            </li>
-          ))}
-        </ul>
+        <div className="lobby-players-panel">
+          <p className="lobby-players-count">
+            Players <strong>{playerCount}</strong> / {MAX_PLAYERS}
+          </p>
+          <ul className="lobby-players">
+            {roster.map((player) => (
+              <li key={player.userId} className="lobby-player">
+                <img
+                  className="lobby-player__avatar lobby-player__avatar--photo"
+                  src={player.avatarUrl ?? defaultAvatarUrl}
+                  alt=""
+                  decoding="async"
+                />
+                {player.isHost ? <span className="lobby-player__badge">Host</span> : null}
+                <span className="lobby-player__name">{player.displayName}</span>
+              </li>
+            ))}
+            {Array.from({ length: emptySlots }, (_, index) => (
+              <li key={`invite-${index}`} className="lobby-player">
+                <button type="button" className="lobby-player__invite" aria-label="Invite player">
+                  <Plus size={22} strokeWidth={2} />
+                </button>
+                <span className="lobby-player__name lobby-player__name--muted">Invite</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       <div className="lobby-room-footer">

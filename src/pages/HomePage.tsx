@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Users, Link2, ChevronRight } from 'lucide-react'
-import { JoinLobbyModal } from '../components/JoinLobbyModal'
 import { formatLobbyCodeInput, loadActiveLobby } from '../utils/lobby'
 
 const homeHeroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
@@ -14,8 +13,6 @@ type HomeLocationState = {
 export function HomePage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [joinOpen, setJoinOpen] = useState(false)
-  const [joinInitialCode, setJoinInitialCode] = useState('')
 
   const state = location.state as HomeLocationState | null
   const activeLobby = state?.joinLobby ? null : loadActiveLobby()
@@ -24,18 +21,15 @@ export function HomePage() {
     const state = location.state as HomeLocationState | null
     if (!state?.joinLobby) return
 
-    setJoinOpen(true)
-    setJoinInitialCode(state.joinCode ? formatLobbyCodeInput(state.joinCode) : '')
-    navigate('.', { replace: true, state: null })
+    const joinCode = state.joinCode ? formatLobbyCodeInput(state.joinCode) : undefined
+    navigate(joinCode ? `/join-lobby?code=${encodeURIComponent(joinCode)}` : '/join-lobby', {
+      replace: true,
+      state: joinCode ? { joinCode } : null,
+    })
   }, [location.state, navigate])
 
   if (activeLobby) {
     return <Navigate to="/lobby" replace state={activeLobby} />
-  }
-
-  function openJoinModal(code = '') {
-    setJoinInitialCode(code)
-    setJoinOpen(true)
   }
 
   return (
@@ -66,24 +60,18 @@ export function HomePage() {
         <button
           type="button"
           className="menu-card menu-card--home"
-          onClick={() => openJoinModal()}
+          onClick={() => navigate('/join-lobby')}
         >
           <span className="menu-card__icon menu-card__icon--mint">
             <Link2 size={20} strokeWidth={2} />
           </span>
           <span className="menu-card__body">
             <p className="menu-card__title">Join Game</p>
-            <p className="menu-card__desc">Enter a lobby code to play</p>
+            <p className="menu-card__desc">Browse lobbies or enter a code</p>
           </span>
           <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
         </button>
       </div>
-
-      <JoinLobbyModal
-        open={joinOpen}
-        initialCode={joinInitialCode}
-        onClose={() => setJoinOpen(false)}
-      />
     </main>
   )
 }

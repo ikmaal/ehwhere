@@ -1,17 +1,263 @@
-import { useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { formatLobbyCodeInput } from '../utils/lobby'
+import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ChevronRight, Hash, RefreshCw, Users } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
+import { isSupabaseConfigured } from '../lib/supabase'
+import { joinLobbyWithCode } from '../utils/joinLobbyFlow'
+import {
+  formatLobbyCodeInput,
+  formatRoundsLabel,
+  formatTimePerRound,
+  isValidLobbyCode,
+  normalizeLobbyCode,
+} from '../utils/lobby'
+import { fetchJoinableLobbies, type JoinableLobby } from '../utils/lobbyApi'
 
-/** Redirects to home and opens the join lobby modal. */
+type JoinLobbyLocationState = {
+  joinCode?: string
+}
+
+const JOIN_LIST_POLL_MS = 4000
+
 export function JoinLobbyPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
+  const { user, loading: authLoading, ensureLobbySession } = useAuth()
+  const codeFieldId = useId()
+  const listId = useId()
+
+  const initialCode = (() => {
+    const fromState = (location.state as JoinLobbyLocationState | null)?.joinCode
+    const fromQuery = searchParams.get('code')
+    const raw = fromState ?? fromQuery ?? ''
+    return raw ? formatLobbyCodeInput(raw) : ''
+  })()
+
+  const [code, setCode] = useState(initialCode)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [joiningCode, setJoiningCode] = useState<string | null>(null)
+  const [lobbies, setLobbies] = useState<JoinableLobby[]>([])
+  const [listLoading, setListLoading] = useState(isSupabaseConfigured)
+  const [sessionReady, setSessionReady] = useState(!isSupabaseConfigured)
+
+  const codeReady = isValidLobbyCode(code)
+  const online = isSupabaseConfigured
 
   useEffect(() => {
-    const rawCode = searchParams.get('code') ?? ''
-    const joinCode = rawCode ? formatLobbyCodeInput(rawCode) : undefined
-    navigate('/', { replace: true, state: { joinLobby: true, joinCode } })
-  }, [navigate, searchParams])
+    if (!online || authLoading) return
+    if (user) {
+      setSessionReady(true)
+      return
+    }
+    let cancelled = false
+    void ensureLobbySession().then(({ error: sessionError }) => {
+      if (cancelled) return
+      if (sessionError) setError(sessionError)
+      setSessionReady(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [authLoading, ensureLobbySession, online, user])
 
-  return null
+  useEffect(() => {
+    const fromState = (location.state as JoinLobbyLocationState | null)?.joinCode
+    if (!fromState) return
+    navigate('/join-lobby', { replace: true, state: null })
+  }, [location.state, navigate])
+
+  const loadLobbies = useCallback(async () => {
+    if (!online) {
+      setLobbies([])
+      setListLoading(false)
+      return
+    }
+    const next = await fetchJoinableLobbies()
+    setLobbies(next)
+    setListLoading(false)
+  }, [online])
+
+  useEffect(() => {
+    if (!sessionReady) return
+    void loadLobbies()
+    if (!online) return
+    const timer = window.setInterval(() => void loadLobbies(), JOIN_LIST_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [loadLobbies, online, sessionReady])
+
+  function handleCodeChange(next: string) {
+    setError(null)
+    setCode(formatLobbyCodeInput(next))
+  }
+
+  async function handleJoin(targetCode: string) {
+    const normalized = normalizeLobbyCode(targetCode)
+    if (!isValidLobbyCode(normalized)) {
+      setError('Enter a valid code like EHW4K9.')
+      return
+    }
+
+    setBusy(true)
+    setJoiningCode(normalized)
+    setError(null)
+
+    const { lobby, error: joinError } = await joinLobbyWithCode(
+      normalized,
+      user,
+      ensureLobbySession,
+    )
+
+    setBusy(false)
+    setJoiningCode(null)
+
+    if (joinError || !lobby) {
+      setError(joinError ?? 'Could not join this lobby.')
+      void loadLobbies()
+      return
+    }
+
+    navigate('/lobby', { state: lobby })
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void handleJoin(code)
+  }
+
+  if (online && (!sessionReady || authLoading)) {
+    return (
+      <main className="screen screen--join-lobby screen--with-nav">
+        <p className="profile-loading-text">Loading…</p>
+      </main>
+    )
+  }
+
+  return (
+    <main className="screen screen--join-lobby screen--with-nav">
+      <header className="join-lobby-page-header">
+        <button
+          type="button"
+          className="join-lobby-page-header__back"
+          onClick={() => navigate('/')}
+          aria-label="Back to home"
+        >
+          <ArrowLeft size={20} strokeWidth={2} />
+        </button>
+        <h1 className="join-lobby-page-header__title">Join Game</h1>
+        {online ? (
+          <button
+            type="button"
+            className="join-lobby-page-header__refresh"
+            onClick={() => void loadLobbies()}
+            aria-label="Refresh lobby list"
+            disabled={listLoading || busy}
+          >
+            <RefreshCw size={18} strokeWidth={2} />
+          </button>
+        ) : (
+          <span className="join-lobby-page-header__spacer" aria-hidden />
+        )}
+      </header>
+
+      <p className="join-lobby-page-intro">
+        {online
+          ? 'Enter a code from your host, or pick an open lobby below.'
+          : 'Enter the lobby code your host shared with you.'}
+      </p>
+
+      <section className="join-lobby-code-panel" aria-labelledby={codeFieldId}>
+        <h2 id={codeFieldId} className="join-lobby-code-panel__title">
+          Lobby code
+        </h2>
+
+        <form className="join-lobby-code-panel__form" onSubmit={handleSubmit}>
+          <label className="join-lobby-code-field join-lobby-code-field--page">
+            <Hash className="join-lobby-code-field__icon" size={18} strokeWidth={2} />
+            <input
+              type="text"
+              name="lobbyCode"
+              value={code}
+              onChange={(event) => handleCodeChange(event.target.value)}
+              placeholder="EHWABC"
+              autoCapitalize="characters"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="text"
+              maxLength={6}
+              disabled={busy}
+            />
+          </label>
+
+          {error ? (
+            <p className="sign-in-banner sign-in-banner--error" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            className="lobby-create join-lobby-code-panel__submit"
+            disabled={!codeReady || busy}
+          >
+            {busy && joiningCode === normalizeLobbyCode(code) ? 'Joining…' : 'Join with code'}
+          </button>
+        </form>
+      </section>
+
+      {online ? (
+        <section className="join-lobby-list-section" aria-labelledby={listId}>
+          <h2 id={listId} className="join-lobby-list-section__title">
+            Open lobbies
+          </h2>
+
+          {listLoading && lobbies.length === 0 ? (
+            <p className="join-lobby-list-empty">Loading lobbies…</p>
+          ) : lobbies.length === 0 ? (
+            <p className="join-lobby-list-empty">
+              No open lobbies right now. Create one or enter a code below.
+            </p>
+          ) : (
+            <ul className="join-lobby-list">
+              {lobbies.map((lobby) => {
+                const isJoining = busy && joiningCode === normalizeLobbyCode(lobby.code)
+                return (
+                  <li key={lobby.code}>
+                    <button
+                      type="button"
+                      className="join-lobby-card"
+                      onClick={() => void handleJoin(lobby.code)}
+                      disabled={busy}
+                    >
+                      <span className="join-lobby-card__main">
+                        <span className="join-lobby-card__code">{lobby.code}</span>
+                        <span className="join-lobby-card__meta">
+                          {lobby.gameMode} · {formatRoundsLabel(lobby.rounds)} ·{' '}
+                          {formatTimePerRound(lobby.timeMinutes)}
+                        </span>
+                      </span>
+                      <span className="join-lobby-card__aside">
+                        <span className="join-lobby-card__players">
+                          <Users size={15} strokeWidth={2} aria-hidden />
+                          {lobby.playerCount}/{lobby.maxPlayers}
+                        </span>
+                        <span className="join-lobby-card__action">
+                          {isJoining ? 'Joining…' : 'Join'}
+                          {!isJoining ? (
+                            <ChevronRight size={18} strokeWidth={2} aria-hidden />
+                          ) : null}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      ) : null}
+    </main>
+  )
 }

@@ -90,6 +90,55 @@ export async function fetchLobbyRoom(code: string): Promise<LobbyRoom | null> {
   return rowToRoom(data as LobbyRow)
 }
 
+export type JoinableLobby = LobbyNavigationState & {
+  hostId: string
+  playerCount: number
+  maxPlayers: number
+  createdAt: string
+}
+
+export async function fetchJoinableLobbies(limit = 40): Promise<JoinableLobby[]> {
+  if (!isSupabaseConfigured) return []
+
+  const supabase = getSupabase()
+  const { data: rows, error } = await supabase
+    .from('lobbies')
+    .select('code, host_id, game_mode, rounds, time_minutes, created_at')
+    .eq('status', 'waiting')
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  if (error || !rows?.length) return []
+
+  const codes = rows.map((row) => row.code as string)
+  const { data: memberRows } = await supabase
+    .from('lobby_members')
+    .select('lobby_code')
+    .in('lobby_code', codes)
+
+  const countByCode = new Map<string, number>()
+  for (const row of memberRows ?? []) {
+    const lobbyCode = row.lobby_code as string
+    countByCode.set(lobbyCode, (countByCode.get(lobbyCode) ?? 0) + 1)
+  }
+
+  return rows
+    .map((row) => {
+      const playerCount = countByCode.get(row.code as string) ?? 0
+      return {
+        code: row.code as string,
+        hostId: row.host_id as string,
+        gameMode: row.game_mode as string,
+        rounds: row.rounds as number,
+        timeMinutes: row.time_minutes as number,
+        playerCount,
+        maxPlayers: 5,
+        createdAt: row.created_at as string,
+      }
+    })
+    .filter((lobby) => lobby.playerCount < lobby.maxPlayers)
+}
+
 export async function fetchLobbyMembers(code: string): Promise<LobbyMember[]> {
   if (!isSupabaseConfigured) return []
   const supabase = getSupabase()
