@@ -27,6 +27,7 @@ type GameGuessModalProps = {
   pointsLabel?: string | null
   roundBasePoints?: number | null
   roundSpeedBonus?: number | null
+  roundComment?: string | null
   pointsSuffix?: string | null
   locationLabel?: string | null
   onNextRound?: () => void
@@ -54,6 +55,7 @@ export function GameGuessModal({
   pointsLabel = null,
   roundBasePoints = null,
   roundSpeedBonus = null,
+  roundComment = null,
   pointsSuffix = null,
   locationLabel = null,
   onNextRound,
@@ -107,6 +109,9 @@ export function GameGuessModal({
             ) : (
               <p className="game-guess-modal__reveal-points">{pointsLabel ?? '0 points'}</p>
             )}
+            {roundComment ? (
+              <p className="game-round-comment game-round-comment--modal">{roundComment}</p>
+            ) : null}
             {distanceLabel ? (
               <p className="game-guess-modal__reveal-distance">{distanceLabel}</p>
             ) : null}

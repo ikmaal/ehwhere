@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Crown, MapPin, Timer } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
+import { GameCelebration } from '../components/game/GameCelebration'
 import { GameFinalCountdown } from '../components/game/GameFinalCountdown'
 import { GameGuessModal } from '../components/game/GameGuessModal'
 import { RoundScoreDisplay } from '../components/game/RoundScoreDisplay'
@@ -35,6 +36,7 @@ import {
 } from '../utils/game'
 import { isInsideSingaporePlayArea } from '../utils/singaporeBoundary'
 import { recordFinishedLobbyGame } from '../utils/gameHistoryApi'
+import { roundScoreComment } from '../utils/roundComments'
 import { clearActiveLobby, saveActiveLobby } from '../utils/lobby'
 
 const FINAL_COUNTDOWN_SEC = 10
@@ -46,6 +48,7 @@ type RoundResult = {
   points: number
   basePoints: number
   speedBonus: number
+  comment: string
 }
 
 function useGameConfig(): GameNavigationState | null {
@@ -205,6 +208,7 @@ export function GamePage() {
         points: scoring.points,
         basePoints: scoring.basePoints,
         speedBonus: scoring.speedBonus,
+        comment: roundScoreComment(scoring.points, { hadGuess: Boolean(nextGuess) }),
       }
       setRoundResult(result)
       setResults((prev) => [...prev, result])
@@ -419,6 +423,7 @@ export function GamePage() {
           readOnly={phase === 'result'}
           roundBasePoints={phase === 'result' && roundResult ? roundResult.basePoints : null}
           roundSpeedBonus={phase === 'result' && roundResult ? roundResult.speedBonus : null}
+          roundComment={phase === 'result' && roundResult ? roundResult.comment : null}
           pointsSuffix={
             phase === 'result' && roundResult && useMultiReveal ? '(you)' : null
           }
@@ -454,6 +459,7 @@ export function GamePage() {
               speedBonus={roundResult.speedBonus}
               variant="sheet"
             />
+            <p className="game-round-comment">{roundResult.comment}</p>
             <p className="game-result-sheet__meta">
               {roundResult.guess
                 ? formatDistance(roundResult.distanceM)
@@ -482,6 +488,8 @@ export function GamePage() {
             )}
           </div>
         ) : null}
+
+        {phase === 'finished' ? <GameCelebration /> : null}
 
         {phase === 'finished' ? (
           <section className="game-finish">

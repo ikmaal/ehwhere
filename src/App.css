@@ -2378,6 +2378,23 @@
   font-size: 15px;
 }
 
+.game-round-comment {
+  margin: 0 0 10px;
+  padding: 0 8px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  font-style: italic;
+  line-height: 1.45;
+  color: #1e3a5f;
+}
+
+.game-round-comment--modal {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: #3d4f63;
+}
+
 .game-guess-modal__reveal-distance {
   margin: 0 0 4px;
   font-size: 15px;
@@ -2541,6 +2558,10 @@
   color: #1a1c1f;
 }
 
+.game-result-sheet .game-round-comment {
+  margin: 8px 0 12px;
+}
+
 .game-result-sheet__meta {
   margin: 0 0 4px;
   font-size: 15px;
@@ -2578,7 +2599,103 @@
   font-weight: 700;
 }
 
+.game-celebration {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.game-celebration::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 90% 45% at 50% 0%,
+    rgba(251, 191, 36, 0.14),
+    transparent 55%
+  );
+}
+
+.game-celebration__confetti {
+  position: absolute;
+  top: -12px;
+  border-radius: 2px;
+  opacity: 0.92;
+  --tilt: 0deg;
+  animation-name: game-celebration-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes game-celebration-fall {
+  0% {
+    transform: translateY(-8vh) rotate(var(--tilt));
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(108vh) rotate(calc(var(--tilt) + 540deg));
+    opacity: 0.25;
+  }
+}
+
+.game-celebration__firework {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.game-celebration__spark {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fw-color);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--fw-color) 70%, transparent);
+  --spark-angle: calc(var(--spark-i) * 36deg);
+  animation: game-celebration-spark 2.8s ease-out infinite;
+  animation-delay: var(--fw-delay);
+}
+
+@keyframes game-celebration-spark {
+  0%,
+  18%,
+  100% {
+    transform: rotate(var(--spark-angle)) translateY(0) scale(0);
+    opacity: 0;
+  }
+  4% {
+    transform: rotate(var(--spark-angle)) translateY(0) scale(1);
+    opacity: 1;
+  }
+  14% {
+    transform: rotate(var(--spark-angle)) translateY(-44px) scale(0.25);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-celebration__confetti,
+  .game-celebration__spark {
+    animation: none;
+    opacity: 0;
+  }
+
+  .game-celebration::before {
+    background: radial-gradient(
+      ellipse 90% 45% at 50% 0%,
+      rgba(251, 191, 36, 0.08),
+      transparent 55%
+    );
+  }
+}
+
 .game-finish {
+  position: relative;
+  z-index: 10;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;

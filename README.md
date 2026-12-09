@@ -45,6 +45,8 @@ If create/join lobby says **row-level security policy for table lobby_members**,
 
 If **Start Game** fails to restart a lobby after game over, run [`supabase/rematch-lobby.sql`](./supabase/rematch-lobby.sql) once in the SQL Editor.
 
+If the join list keeps showing old empty lobbies after hosts leave, run [`supabase/lobby-delete-waiting.sql`](./supabase/lobby-delete-waiting.sql) once in the SQL Editor.
+
 **Multiplayer lobbies** use a lightweight **guest session** (Supabase anonymous auth) when someone is not signed in — no email or password needed for create/join. Optional: sign in on Profile for a display name and avatar that show in the lobby.
 
 In Supabase **Authentication → Providers**, enable **Anonymous sign-ins**.

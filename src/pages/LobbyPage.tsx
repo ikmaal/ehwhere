@@ -25,6 +25,7 @@ import {
   fetchLobbyMembers,
   fetchLobbyRoom,
   lobbyRoomToNavigation,
+  leaveOnlineLobby,
   startOnlineGame,
   subscribeLobbyRoom,
   type LobbyMember,
@@ -211,6 +212,9 @@ export function LobbyPage() {
           type="button"
           className="lobby-room-icon-btn"
           onClick={() => {
+            if (onlineLobby && user && lobby?.code) {
+              void leaveOnlineLobby(lobby.code, user.id)
+            }
             clearActiveLobby()
             navigate('/')
           }}

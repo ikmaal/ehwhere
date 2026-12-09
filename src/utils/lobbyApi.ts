@@ -97,14 +97,20 @@ export type JoinableLobby = LobbyNavigationState & {
   createdAt: string
 }
 
+/** Lobbies older than this are hidden from the public join list. */
+const JOINABLE_LOBBY_MAX_AGE_MS = 3 * 60 * 60 * 1000
+
 export async function fetchJoinableLobbies(limit = 40): Promise<JoinableLobby[]> {
   if (!isSupabaseConfigured) return []
 
   const supabase = getSupabase()
+  const minCreated = new Date(Date.now() - JOINABLE_LOBBY_MAX_AGE_MS).toISOString()
   const { data: rows, error } = await supabase
     .from('lobbies')
     .select('code, host_id, game_mode, rounds, time_minutes, created_at')
     .eq('status', 'waiting')
+    .is('started_at', null)
+    .gte('created_at', minCreated)
     .order('created_at', { ascending: false })
     .limit(limit)
 
@@ -113,21 +119,27 @@ export async function fetchJoinableLobbies(limit = 40): Promise<JoinableLobby[]>
   const codes = rows.map((row) => row.code as string)
   const { data: memberRows } = await supabase
     .from('lobby_members')
-    .select('lobby_code')
+    .select('lobby_code, user_id')
     .in('lobby_code', codes)
 
   const countByCode = new Map<string, number>()
+  const membersByCode = new Map<string, Set<string>>()
   for (const row of memberRows ?? []) {
     const lobbyCode = row.lobby_code as string
+    const userId = row.user_id as string
     countByCode.set(lobbyCode, (countByCode.get(lobbyCode) ?? 0) + 1)
+    if (!membersByCode.has(lobbyCode)) membersByCode.set(lobbyCode, new Set())
+    membersByCode.get(lobbyCode)!.add(userId)
   }
 
   return rows
     .map((row) => {
-      const playerCount = countByCode.get(row.code as string) ?? 0
+      const code = row.code as string
+      const hostId = row.host_id as string
+      const playerCount = countByCode.get(code) ?? 0
       return {
-        code: row.code as string,
-        hostId: row.host_id as string,
+        code,
+        hostId,
         gameMode: row.game_mode as string,
         rounds: row.rounds as number,
         timeMinutes: row.time_minutes as number,
@@ -136,7 +148,41 @@ export async function fetchJoinableLobbies(limit = 40): Promise<JoinableLobby[]>
         createdAt: row.created_at as string,
       }
     })
-    .filter((lobby) => lobby.playerCount < lobby.maxPlayers)
+    .filter((lobby) => {
+      if (lobby.playerCount < 1 || lobby.playerCount >= lobby.maxPlayers) return false
+      return membersByCode.get(lobby.code)?.has(lobby.hostId) ?? false
+    })
+}
+
+export async function leaveOnlineLobby(code: string, userId: string): Promise<string | null> {
+  if (!isSupabaseConfigured) return null
+
+  const normalized = normalizeLobbyCode(code)
+  const room = await fetchLobbyRoom(normalized)
+  if (!room) return null
+
+  const supabase = getSupabase()
+  const { error: memberError } = await supabase
+    .from('lobby_members')
+    .delete()
+    .eq('lobby_code', normalized)
+    .eq('user_id', userId)
+
+  if (memberError) return memberError.message
+
+  const remaining = await fetchLobbyMembers(normalized)
+  const shouldDeleteLobby =
+    remaining.length === 0 || (room.status === 'waiting' && room.hostId === userId)
+
+  if (shouldDeleteLobby) {
+    const { error: lobbyError } = await supabase.from('lobbies').delete().eq('code', normalized)
+    if (lobbyError?.message?.toLowerCase().includes('row-level security')) {
+      return null
+    }
+    return lobbyError?.message ?? null
+  }
+
+  return null
 }
 
 export async function fetchLobbyMembers(code: string): Promise<LobbyMember[]> {
