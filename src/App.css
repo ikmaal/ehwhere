@@ -692,7 +692,8 @@
 }
 
 .join-lobby-modal__title {
-  margin: 0 32px 6px 0;
+  margin: 0 0 6px;
+  padding: 0 44px;
   text-align: center;
   font-size: 20px;
   font-weight: 800;
@@ -1821,6 +1822,21 @@
   color: #5c6370;
 }
 
+.game-hud__timer--urgent {
+  color: #c2410c;
+  animation: game-hud-timer-urgent 1s ease-in-out infinite;
+}
+
+@keyframes game-hud-timer-urgent {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
 .game-hud__score {
   font-size: 13px;
   font-weight: 700;
@@ -1843,6 +1859,101 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.game-final-countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.game-final-countdown--map-top {
+  inset: auto;
+  top: 10px;
+  left: 0;
+  right: 0;
+  z-index: 600;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.game-final-countdown--map-top .game-final-countdown__bubble {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 16px 7px;
+  border-radius: 999px;
+}
+
+.game-final-countdown--map-top .game-final-countdown__number {
+  font-size: 28px;
+}
+
+.game-final-countdown--map-top .game-final-countdown__label {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.game-final-countdown__bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 96px;
+  padding: 14px 22px 12px;
+  border-radius: 20px;
+  background: rgba(15, 17, 20, 0.72);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  animation: game-final-countdown-pop 0.35s ease-out;
+}
+
+.game-final-countdown__number {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 52px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.game-final-countdown__label {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+@keyframes game-final-countdown-pop {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.35;
+  }
+  55% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-hud__timer--urgent {
+    animation: none;
+  }
+
+  .game-final-countdown__bubble {
+    animation: none;
+  }
 }
 
 .game-street {
@@ -2054,6 +2165,7 @@
 }
 
 .game-guess-modal__map {
+  position: relative;
   flex: 1 1 auto;
   min-height: 280px;
   height: min(52vh, 360px);

@@ -64,7 +64,10 @@ export function LobbyPage() {
   const tryEnterSharedGame = useCallback(
     (nextRoom: LobbyRoom) => {
       if (nextRoom.status !== 'playing' || !nextRoom.locationIds?.length) return
-      if (nextRoom.gamePhase === 'finished') return
+      if (nextRoom.gamePhase === 'finished') {
+        launchedRef.current = false
+        return
+      }
       if (launchedRef.current) return
       launchedRef.current = true
       const gameState = {
@@ -174,6 +177,7 @@ export function LobbyPage() {
     if (!lobby || !isHost || starting) return
 
     const locationIds = locationIdsForRounds(rounds)
+    launchedRef.current = false
 
     if (onlineLobby && user && room) {
       setStarting(true)

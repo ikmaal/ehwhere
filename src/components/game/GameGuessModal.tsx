@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isCartoConfigured } from '../../utils/carto'
+import { GameFinalCountdown } from './GameFinalCountdown'
 import { GameGuessMap, type LatLngGuess, type MapPlayerPin } from './GameGuessMap'
 import { RoundScoreDisplay } from './RoundScoreDisplay'
 
@@ -14,6 +15,7 @@ export type PlayerRevealRow = {
 
 type GameGuessModalProps = {
   open: boolean
+  countdownSeconds?: number | null
   guess: LatLngGuess | null
   actual?: LatLngGuess | null
   onGuess: (guess: LatLngGuess) => void
@@ -40,6 +42,7 @@ type GameGuessModalProps = {
 
 export function GameGuessModal({
   open,
+  countdownSeconds = null,
   guess,
   actual,
   onGuess,
@@ -145,6 +148,9 @@ export function GameGuessModal({
         ) : null}
 
         <div className="game-guess-modal__map">
+          {countdownSeconds != null && !readOnly ? (
+            <GameFinalCountdown seconds={countdownSeconds} placement="map-top" />
+          ) : null}
           {mapReady ? (
             <GameGuessMap
               guess={playerPins.length > 0 ? null : guess}

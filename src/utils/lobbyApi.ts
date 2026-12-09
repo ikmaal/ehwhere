@@ -226,7 +226,23 @@ export async function startOnlineGame(
   if (!isSupabaseConfigured) return 'Supabase is not configured.'
   const supabase = getSupabase()
   const normalized = normalizeLobbyCode(code)
-  const { data, error } = await supabase
+  const room = await fetchLobbyRoom(normalized)
+  if (!room) return 'Lobby not found.'
+  if (room.hostId !== hostUserId) return 'Only the host can start the game.'
+
+  const canStartFresh = room.status === 'waiting'
+  const canRematch = room.status === 'playing' && room.gamePhase === 'finished'
+  if (!canStartFresh && !canRematch) {
+    return 'A game is already in progress.'
+  }
+
+  const { error: clearError } = await supabase
+    .from('lobby_round_guesses')
+    .delete()
+    .eq('lobby_code', normalized)
+  if (clearError) return clearError.message
+
+  let update = supabase
     .from('lobbies')
     .update({
       status: 'playing',
@@ -237,9 +253,12 @@ export async function startOnlineGame(
     })
     .eq('code', normalized)
     .eq('host_id', hostUserId)
-    .eq('status', 'waiting')
-    .select('code')
-    .maybeSingle()
+
+  update = canStartFresh
+    ? update.eq('status', 'waiting')
+    : update.eq('status', 'playing').eq('game_phase', 'finished')
+
+  const { data, error } = await update.select('code').maybeSingle()
 
   if (error) return error.message
   if (!data) {

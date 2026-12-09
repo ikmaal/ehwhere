@@ -26,7 +26,7 @@ create table if not exists public.lobby_round_guesses (
 
 alter table public.lobby_round_guesses enable row level security;
 
-grant select, insert, update on table public.lobby_round_guesses to authenticated;
+grant select, insert, update, delete on table public.lobby_round_guesses to authenticated;
 
 create policy "Players can read round guesses"
   on public.lobby_round_guesses
@@ -46,5 +46,20 @@ create policy "Players can update their own guess"
   to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+drop policy if exists "Host can clear round guesses for rematch" on public.lobby_round_guesses;
+
+create policy "Host can clear round guesses for rematch"
+  on public.lobby_round_guesses
+  for delete
+  to authenticated
+  using (
+    exists (
+      select 1
+      from public.lobbies as lobby
+      where lobby.code = lobby_code
+        and lobby.host_id = auth.uid()
+    )
+  );
 
 alter table public.lobby_round_guesses replica identity full;

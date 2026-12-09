@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Crown, MapPin, Timer } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
+import { GameFinalCountdown } from '../components/game/GameFinalCountdown'
 import { GameGuessModal } from '../components/game/GameGuessModal'
 import { RoundScoreDisplay } from '../components/game/RoundScoreDisplay'
 import type { LatLngGuess } from '../components/game/GameGuessMap'
@@ -34,7 +35,9 @@ import {
 } from '../utils/game'
 import { isInsideSingaporePlayArea } from '../utils/singaporeBoundary'
 import { recordFinishedLobbyGame } from '../utils/gameHistoryApi'
-import { clearActiveLobby } from '../utils/lobby'
+import { clearActiveLobby, saveActiveLobby } from '../utils/lobby'
+
+const FINAL_COUNTDOWN_SEC = 10
 
 type RoundResult = {
   location: SingaporeLocation
@@ -254,6 +257,10 @@ export function GamePage() {
 
   const minutes = Math.floor(timeLeft / 60)
   const seconds = String(timeLeft % 60).padStart(2, '0')
+  const showFinalCountdown =
+    phase === 'playing' && timeLeft > 0 && timeLeft <= FINAL_COUNTDOWN_SEC
+  const guessMapOpen = guessModalOpen && phase === 'playing'
+  const countdownOnStreet = showFinalCountdown && !guessMapOpen
 
   const rosterIds = rosterUserIds(lobbyMembers)
   const roundReveal = mergeRoundReveal(lobbyMembers, roundGuesses)
@@ -368,7 +375,7 @@ export function GamePage() {
           <span className="game-hud__score">{totalScore.toLocaleString()} pts</span>
           {phase === 'playing' || phase === 'result' ? (
             <span
-              className={`game-hud__timer${phase === 'result' ? ' game-hud__timer--ended' : ''}`}
+              className={`game-hud__timer${phase === 'result' ? ' game-hud__timer--ended' : ''}${showFinalCountdown ? ' game-hud__timer--urgent' : ''}`}
               aria-label={phase === 'result' ? 'Time left when round ended' : undefined}
             >
               <Timer size={16} strokeWidth={2} />
@@ -382,6 +389,7 @@ export function GamePage() {
         {phase !== 'finished' && currentLocation ? (
           <div className="game-play">
             <GameStreetView location={currentLocation} viewVariant={roundIndex} />
+            {countdownOnStreet ? <GameFinalCountdown seconds={timeLeft} /> : null}
             {phase === 'playing' ? (
               <div className="game-guess-bar">
                 <button type="button" className="game-guess-bar__btn" onClick={openGuessModal}>
@@ -396,6 +404,7 @@ export function GamePage() {
         <GameGuessModal
           key={`round-map-${roundIndex}`}
           open={guessModalOpen && phase !== 'finished'}
+          countdownSeconds={guessMapOpen && showFinalCountdown ? timeLeft : null}
           guess={phase === 'result' ? (roundResult?.guess ?? null) : guess}
           playerPins={useMultiReveal ? playerPins : []}
           playerResults={playerResults}
@@ -517,6 +526,14 @@ export function GamePage() {
               className="game-finish__btn"
               onClick={() => {
                 clearActiveGame()
+                if (config?.code) {
+                  saveActiveLobby({
+                    code: config.code,
+                    rounds: config.rounds,
+                    timeMinutes: config.timeMinutes,
+                    gameMode: config.gameMode,
+                  })
+                }
                 navigate('/lobby')
               }}
             >

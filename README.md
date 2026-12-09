@@ -43,6 +43,8 @@ If saving a profile says **permission denied for table profiles**, run [`supabas
 
 If create/join lobby says **row-level security policy for table lobby_members**, run [`supabase/fix-lobby-members-rls.sql`](./supabase/fix-lobby-members-rls.sql) once in the SQL Editor. Also enable **Anonymous sign-ins** under Authentication → Providers if guests cannot join.
 
+If **Start Game** fails to restart a lobby after game over, run [`supabase/rematch-lobby.sql`](./supabase/rematch-lobby.sql) once in the SQL Editor.
+
 **Multiplayer lobbies** use a lightweight **guest session** (Supabase anonymous auth) when someone is not signed in — no email or password needed for create/join. Optional: sign in on Profile for a display name and avatar that show in the lobby.
 
 In Supabase **Authentication → Providers**, enable **Anonymous sign-ins**.
