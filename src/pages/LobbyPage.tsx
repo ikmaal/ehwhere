@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -60,6 +60,21 @@ export function LobbyPage() {
   const [guestSessionReady, setGuestSessionReady] = useState(!isSupabaseConfigured)
   const launchedRef = useRef(false)
 
+  const tryEnterSharedGame = useCallback(
+    (nextRoom: LobbyRoom) => {
+      if (nextRoom.status !== 'playing' || !nextRoom.locationIds?.length) return
+      if (launchedRef.current) return
+      launchedRef.current = true
+      const gameState = {
+        ...lobbyToGameState(lobbyRoomToNavigation(nextRoom)),
+        locationIds: nextRoom.locationIds,
+      }
+      saveActiveGame(gameState)
+      navigate('/game', { state: gameState })
+    },
+    [navigate],
+  )
+
   useEffect(() => {
     if (!isSupabaseConfigured || authLoading) return
     if (user) {
@@ -102,19 +117,7 @@ export function LobbyPage() {
     const unsubscribe = subscribeLobbyRoom(lobby.code, {
       onRoomUpdate: (nextRoom) => {
         setRoom(nextRoom)
-        if (
-          nextRoom.status === 'playing' &&
-          nextRoom.locationIds?.length &&
-          !launchedRef.current
-        ) {
-          launchedRef.current = true
-          const gameState = {
-            ...lobbyToGameState(lobbyRoomToNavigation(nextRoom)),
-            locationIds: nextRoom.locationIds,
-          }
-          saveActiveGame(gameState)
-          navigate('/game', { state: gameState })
-        }
+        tryEnterSharedGame(nextRoom)
       },
       onMembersUpdate: setMembers,
     })
@@ -123,7 +126,7 @@ export function LobbyPage() {
       cancelled = true
       unsubscribe()
     }
-  }, [lobby?.code, navigate, onlineLobby])
+  }, [lobby?.code, onlineLobby, tryEnterSharedGame])
 
   if (!lobby?.code) {
     return <Navigate to="/" replace state={{ joinLobby: true }} />
@@ -146,12 +149,12 @@ export function LobbyPage() {
           userId: user.id,
           displayName: getDisplayName(user),
           avatarUrl: getAvatarUrl(user),
-          isHost: true,
+          isHost: room ? user.id === room.hostId : !onlineLobby,
         },
       ]
     : []
 
-  const roster = onlineLobby && members.length > 0 ? members : fallbackPlayers
+  const roster = onlineLobby ? (members.length > 0 ? members : fallbackPlayers) : fallbackPlayers
   const playerCount = roster.length
   const emptySlots = Math.max(0, MAX_PLAYERS - playerCount)
 
@@ -169,10 +172,6 @@ export function LobbyPage() {
     if (!lobby || !isHost || starting) return
 
     const locationIds = locationIdsForRounds(rounds)
-    const gameState = {
-      ...lobbyToGameState(lobby),
-      locationIds,
-    }
 
     if (onlineLobby && user && room) {
       setStarting(true)
@@ -185,9 +184,16 @@ export function LobbyPage() {
       }
     }
 
-    launchedRef.current = true
-    saveActiveGame(gameState)
-    navigate('/game', { state: gameState })
+    tryEnterSharedGame({
+      ...(room ?? {
+        ...lobby,
+        hostId: user?.id ?? '',
+        status: 'playing' as const,
+        locationIds: null,
+      }),
+      status: 'playing',
+      locationIds,
+    })
   }
 
   return (

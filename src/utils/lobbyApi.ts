@@ -201,7 +201,7 @@ export async function startOnlineGame(
   if (!isSupabaseConfigured) return 'Supabase is not configured.'
   const supabase = getSupabase()
   const normalized = normalizeLobbyCode(code)
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('lobbies')
     .update({
       status: 'playing',
@@ -211,14 +211,22 @@ export async function startOnlineGame(
     .eq('code', normalized)
     .eq('host_id', hostUserId)
     .eq('status', 'waiting')
+    .select('code')
+    .maybeSingle()
 
-  return error?.message ?? null
+  if (error) return error.message
+  if (!data) {
+    return 'Could not start the game. Refresh the lobby and try again.'
+  }
+  return null
 }
 
 export type LobbySubscription = {
   onRoomUpdate: (room: LobbyRoom) => void
   onMembersUpdate: (members: LobbyMember[]) => void
 }
+
+const LOBBY_POLL_MS = 2500
 
 export function subscribeLobbyRoom(
   code: string,
@@ -240,24 +248,35 @@ export function subscribeLobbyRoom(
     })
   }
 
+  const refreshAll = () => {
+    refreshRoom()
+    refreshMembers()
+  }
+
   channel = supabase
     .channel(`lobby:${normalized}`)
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'lobbies', filter: `code=eq.${normalized}` },
+      { event: 'UPDATE', schema: 'public', table: 'lobbies', filter: `code=eq.${normalized}` },
       () => refreshRoom(),
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'lobby_members', filter: `lobby_code=eq.${normalized}` },
+      { event: 'INSERT', schema: 'public', table: 'lobby_members', filter: `lobby_code=eq.${normalized}` },
+      () => refreshMembers(),
+    )
+    .on(
+      'postgres_changes',
+      { event: 'DELETE', schema: 'public', table: 'lobby_members', filter: `lobby_code=eq.${normalized}` },
       () => refreshMembers(),
     )
     .subscribe()
 
-  refreshRoom()
-  refreshMembers()
+  refreshAll()
+  const pollTimer = window.setInterval(refreshAll, LOBBY_POLL_MS)
 
   return () => {
+    window.clearInterval(pollTimer)
     if (channel) void supabase.removeChannel(channel)
   }
 }
