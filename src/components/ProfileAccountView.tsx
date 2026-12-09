@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft, Pencil, Crown, MapPin, LogOut } from 'lucide-react'
 import { ProfileEditModal } from './ProfileEditModal'
+import { UserAvatar } from './UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
-import { getAvatarUrl, getDisplayName } from '../utils/auth'
+import { getAvatarUrl, getDisplayName, isGuestUser } from '../utils/auth'
 import { ProfileGameHistory } from './ProfileGameHistory'
 
 const heroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
-const defaultAvatarUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 
 export function ProfileAccountView() {
   const navigate = useNavigate()
@@ -17,8 +17,9 @@ export function ProfileAccountView() {
 
   if (!user) return null
 
+  const guest = isGuestUser(user)
   const displayName = getDisplayName(user)
-  const avatarUrl = getAvatarUrl(user) ?? defaultAvatarUrl
+  const avatarUrl = getAvatarUrl(user)
 
   return (
     <main className="screen screen--profile-account screen--with-nav">
@@ -29,40 +30,48 @@ export function ProfileAccountView() {
             type="button"
             className="profile-topbar__btn"
             aria-label="Back to home"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/home')}
           >
             <ChevronLeft size={22} strokeWidth={2} />
           </button>
-          <button
-            type="button"
-            className="profile-topbar__btn"
-            aria-label="Edit profile"
-            onClick={() => setEditing(true)}
-          >
-            <Pencil size={18} strokeWidth={2} />
-          </button>
+          {guest ? null : (
+            <button
+              type="button"
+              className="profile-topbar__btn"
+              aria-label="Edit profile"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil size={18} strokeWidth={2} />
+            </button>
+          )}
         </header>
       </div>
 
       <section className="profile-sheet">
-        <img
-          key={`${user.id}-${profileVersion}-${avatarUrl}`}
+        <UserAvatar
+          key={`${user.id}-${profileVersion}-${avatarUrl ?? 'icon'}`}
           className="profile-avatar"
-          src={avatarUrl}
-          alt=""
-          width={112}
-          height={112}
-          decoding="async"
+          avatarUrl={avatarUrl}
+          useIconFallback={guest}
+          iconSize={44}
         />
 
         <div className="profile-name-row">
           <h2 className="profile-name">{displayName}</h2>
-          <Crown className="profile-crown" size={22} strokeWidth={2} fill="currentColor" />
+          {guest ? null : (
+            <Crown className="profile-crown" size={22} strokeWidth={2} fill="currentColor" />
+          )}
         </div>
         <div className="profile-badge">
           <MapPin className="profile-badge__pin" size={14} strokeWidth={2} />
-          <span>Singapore Explorer</span>
+          <span>{guest ? 'Guest player' : 'Singapore Explorer'}</span>
         </div>
+
+        {guest ? (
+          <p className="profile-guest-cta">
+            <Link to="/sign-up">Create an account</Link> to save your profile and avatar.
+          </p>
+        ) : null}
 
         <ProfileGameHistory user={user} />
 
@@ -70,7 +79,7 @@ export function ProfileAccountView() {
           type="button"
           className="profile-sign-out"
           onClick={() => {
-            void signOut()
+            void signOut().then(() => navigate('/', { replace: true }))
           }}
         >
           <LogOut size={18} strokeWidth={2} />

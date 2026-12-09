@@ -1469,6 +1469,114 @@
   pointer-events: none;
 }
 
+.screen--welcome {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.screen--welcome .sign-in-hero--welcome {
+  flex: 0 0 auto;
+  width: 100%;
+  max-height: min(46vh, 320px);
+  min-height: 200px;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.sign-in-sheet--welcome {
+  margin-top: -20px;
+  transform: none;
+  flex: 0 0 auto;
+}
+
+.sign-in-sheet-icon {
+  display: block;
+  width: 64px;
+  height: auto;
+  max-height: none;
+  margin: 0 auto 10px;
+  border-radius: 14px;
+  object-fit: contain;
+}
+
+.welcome-loading {
+  margin: auto;
+}
+
+.sign-in-sheet--welcome .sign-in-lead {
+  margin-top: 0;
+}
+
+.sign-in-lead {
+  margin: 0 0 18px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #5c6570;
+  text-align: center;
+}
+
+.sign-in-guest {
+  margin-top: 10px;
+  width: 100%;
+  height: 52px;
+  border: 1px solid #e2e5ea;
+  border-radius: 14px;
+  background: #ffffff;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 16px;
+  font-weight: 700;
+  color: #1a1c1f;
+  cursor: pointer;
+}
+
+.sign-in-guest:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sign-in-guest:active:not(:disabled) {
+  background: #f4f5f7;
+}
+
+.user-avatar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #eef1f5;
+  color: #6b7280;
+  box-sizing: border-box;
+}
+
+.profile-avatar.user-avatar-icon {
+  object-fit: unset;
+}
+
+.lobby-player__avatar.user-avatar-icon {
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.profile-guest-cta {
+  margin: 0 0 16px;
+  max-width: 280px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #5c6570;
+  text-align: center;
+}
+
+.profile-guest-cta a {
+  color: #1e3a5f;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .sign-in-title {
   margin: 0 0 20px;
   font-family: 'Plus Jakarta Sans', var(--font);

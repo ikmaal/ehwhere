@@ -113,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured) {
       return { error: 'Supabase is not configured on this build.' }
     }
-    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}profile`
+    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}home`
     const { error } = await getSupabase().auth.resetPasswordForEmail(email, { redirectTo })
     return { error: error?.message ?? null }
   }, [])

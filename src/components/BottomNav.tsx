@@ -7,14 +7,14 @@ export function BottomNav() {
   const location = useLocation()
   const homePath = useMemo(() => {
     void location.pathname
-    return loadActiveLobby() ? '/lobby' : '/'
+    return loadActiveLobby() ? '/lobby' : '/home'
   }, [location.pathname])
 
   return (
     <nav className="bottom-nav" aria-label="Main">
       <NavLink
         to={homePath}
-        end={homePath === '/'}
+        end={homePath === '/home'}
         aria-label="Home"
         className={({ isActive }) =>
           `bottom-nav__item${isActive ? ' bottom-nav__item--active' : ''}`

@@ -56,10 +56,11 @@ export function SignUpPage() {
   }
 
   return (
-    <main
-      className="screen screen--sign-in screen--sign-up screen--with-nav"
-      style={{ ['--sign-in-skyline' as string]: `url(${skylineUrl})` }}
-    >
+    <div className="phone">
+      <main
+        className="screen screen--sign-in screen--sign-up"
+        style={{ ['--sign-in-skyline' as string]: `url(${skylineUrl})` }}
+      >
       <img
         className="sign-in-hero sign-in-hero--compact"
         src={signInHeroUrl}
@@ -141,11 +142,12 @@ export function SignUpPage() {
 
         <p className="sign-in-footer">
           Already have an account?{' '}
-          <Link to="/profile" className="sign-in-signup sign-in-signup--link">
+          <Link to="/" className="sign-in-signup sign-in-signup--link">
             Sign In
           </Link>
         </p>
       </div>
-    </main>
+      </main>
+    </div>
   )
 }

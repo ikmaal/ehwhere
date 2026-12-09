@@ -140,7 +140,7 @@ export function JoinLobbyPage() {
         <button
           type="button"
           className="join-lobby-page-header__back"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/home')}
           aria-label="Back to home"
         >
           <ArrowLeft size={20} strokeWidth={2} />

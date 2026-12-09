@@ -107,7 +107,7 @@ export function CreateLobbyPage() {
         <button
           type="button"
           className="create-lobby-back"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/home')}
           aria-label="Back"
         >
           <ArrowLeft size={20} strokeWidth={2} />

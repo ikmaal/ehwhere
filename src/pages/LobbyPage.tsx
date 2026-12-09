@@ -18,6 +18,7 @@ import {
   saveActiveLobby,
   type LobbyNavigationState,
 } from '../utils/lobby'
+import { UserAvatar } from '../components/UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl, getDisplayName } from '../utils/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -34,7 +35,6 @@ import {
 import { locationIdsForRoundsAsync, lobbyToGameState, saveActiveGame } from '../utils/game'
 
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
-const defaultAvatarUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const MAX_PLAYERS = 5
 
 function useLobbyState(): LobbyNavigationState | null {
@@ -135,7 +135,7 @@ export function LobbyPage() {
   }, [lobby?.code, onlineLobby, tryEnterSharedGame])
 
   if (!lobby?.code) {
-    return <Navigate to="/" replace state={{ joinLobby: true }} />
+    return <Navigate to="/home" replace state={{ joinLobby: true }} />
   }
 
   if (isSupabaseConfigured && (!guestSessionReady || authLoading)) {
@@ -216,7 +216,7 @@ export function LobbyPage() {
               void leaveOnlineLobby(lobby.code, user.id)
             }
             clearActiveLobby()
-            navigate('/')
+            navigate('/home')
           }}
           aria-label="Back"
         >
@@ -266,11 +266,11 @@ export function LobbyPage() {
           <ul className="lobby-players">
             {roster.map((player) => (
               <li key={player.userId} className="lobby-player">
-                <img
+                <UserAvatar
                   className="lobby-player__avatar lobby-player__avatar--photo"
-                  src={player.avatarUrl ?? defaultAvatarUrl}
-                  alt=""
-                  decoding="async"
+                  avatarUrl={player.avatarUrl}
+                  useIconFallback={!player.avatarUrl}
+                  iconSize={24}
                 />
                 {player.isHost ? <span className="lobby-player__badge">Host</span> : null}
                 <span className="lobby-player__name">{player.displayName}</span>

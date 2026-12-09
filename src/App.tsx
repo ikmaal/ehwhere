@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import './App.css'
 import { AuthProvider } from './contexts/AuthContext'
 import { AppShell } from './components/AppShell'
+import { RequireSession } from './components/RequireSession'
+import { WelcomePage } from './pages/WelcomePage'
 import { HomePage } from './pages/HomePage'
 import { OneVsOnePage } from './pages/OneVsOnePage'
 import { CreateLobbyPage } from './pages/CreateLobbyPage'
@@ -20,20 +22,24 @@ export default function App() {
   return (
     <BrowserRouter basename={routerBasename}>
       <AuthProvider>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/create-lobby" element={<CreateLobbyPage />} />
-          <Route path="/join-lobby" element={<JoinLobbyPage />} />
-          <Route path="/lobby" element={<LobbyPage />} />
-          <Route path="/leaderboard" element={<LeaderboardPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
+        <Routes>
+          <Route path="/" element={<WelcomePage />} />
+          <Route path="/sign-up" element={<SignUpPage />} />
+          <Route element={<RequireSession />}>
+            <Route element={<AppShell />}>
+              <Route path="/home" element={<HomePage />} />
+              <Route path="/create-lobby" element={<CreateLobbyPage />} />
+              <Route path="/join-lobby" element={<JoinLobbyPage />} />
+              <Route path="/lobby" element={<LobbyPage />} />
+              <Route path="/leaderboard" element={<LeaderboardPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+            </Route>
+          </Route>
           <Route path="/profile/sign-up" element={<SignUpPage />} />
-        </Route>
-        <Route path="/1v1" element={<OneVsOnePage />} />
-        <Route path="/solo" element={<SoloPage />} />
-        <Route path="/game" element={<GamePage />} />
-      </Routes>
+          <Route path="/1v1" element={<OneVsOnePage />} />
+          <Route path="/solo" element={<SoloPage />} />
+          <Route path="/game" element={<GamePage />} />
+        </Routes>
       </AuthProvider>
     </BrowserRouter>
   )

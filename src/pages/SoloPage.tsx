@@ -11,7 +11,7 @@ export function SoloPage() {
             <button
               type="button"
               className="top-bar__back"
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/home')}
               aria-label="Back"
             >
               <ArrowLeft size={22} />

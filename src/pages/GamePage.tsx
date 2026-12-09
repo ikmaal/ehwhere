@@ -553,7 +553,7 @@ export function GamePage() {
               onClick={() => {
                 clearActiveGame()
                 clearActiveLobby()
-                navigate('/')
+                navigate('/home')
               }}
             >
               Home
