@@ -785,6 +785,21 @@
   color: #1f3d28;
 }
 
+.lobby-picker__item-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+}
+
+.lobby-picker__item-hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: #5c6370;
+  line-height: 1.35;
+}
+
 .phone:has(.screen--lobby) {
   background: #ffffff;
 }
@@ -1684,6 +1699,16 @@
   color: #1a1c1f;
 }
 
+.game-hud__mode {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5c6370;
+}
+
+.game-hud__timer--ended {
+  color: #5c6370;
+}
+
 .game-hud__score {
   font-size: 13px;
   font-weight: 700;
@@ -2040,7 +2065,7 @@
   list-style: none;
   margin: 10px 0 0;
   padding: 0;
-  max-height: 120px;
+  max-height: 180px;
   overflow-y: auto;
 }
 

@@ -18,11 +18,10 @@ import {
   generateLobbyCode,
   saveActiveLobby,
 } from '../utils/lobby'
+import { GAME_MODE_HINTS, GAME_MODES, type GameMode } from '../utils/gameModes'
 
 const lobbyArtUrl = `${import.meta.env.BASE_URL}create_lobby.jpg`
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
-
-const GAME_MODES = ['Classic'] as const
 const ROUND_OPTIONS = [1, 2, 3, 4, 5] as const
 const TIME_OPTIONS = [1, 2, 3, 4, 5] as const
 
@@ -37,7 +36,7 @@ const PICKER_TITLES: Record<PickerKind, string> = {
 export function CreateLobbyPage() {
   const navigate = useNavigate()
   const { ensureLobbySession } = useAuth()
-  const [gameMode, setGameMode] = useState<(typeof GAME_MODES)[number]>('Classic')
+  const [gameMode, setGameMode] = useState<GameMode>('Classic')
   const [rounds, setRounds] = useState<number>(5)
   const [timeMinutes, setTimeMinutes] = useState<number>(1)
   const [picker, setPicker] = useState<PickerKind | null>(null)
@@ -205,7 +204,10 @@ export function CreateLobbyPage() {
                           closePicker()
                         }}
                       >
-                        <span>{mode}</span>
+                        <span className="lobby-picker__item-text">
+                          <span>{mode}</span>
+                          <span className="lobby-picker__item-hint">{GAME_MODE_HINTS[mode]}</span>
+                        </span>
                         {selected ? <Check size={18} strokeWidth={2.5} /> : null}
                       </button>
                     </li>

@@ -3,7 +3,7 @@ import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
 import { getDisplayName } from './auth'
 import type { LatLngGuess } from '../components/game/GameGuessMap'
 import { normalizeLobbyCode } from './lobby'
-import { fetchLobbyRoom } from './lobbyApi'
+import { fetchLobbyMembers, fetchLobbyRoom } from './lobbyApi'
 
 export type RoundGuessRow = {
   userId: string
@@ -107,6 +107,16 @@ export async function advanceLobbyRound(
     return { nextRound: room.currentRound, finished: false, error: 'Only the host can advance.' }
   }
 
+  const members = await fetchLobbyMembers(code)
+  const guesses = await fetchRoundGuesses(code, room.currentRound)
+  if (!allLobbyMembersSubmitted(members, guesses)) {
+    return {
+      nextRound: room.currentRound,
+      finished: false,
+      error: 'Not everyone has finished this round yet.',
+    }
+  }
+
   const nextRound = room.currentRound + 1
   const finished = nextRound >= totalRounds
   const supabase = getSupabase()
@@ -168,6 +178,25 @@ export async function fetchGameLeaderboard(code: string): Promise<PlayerTotalSco
   return [...byUser.values()].sort((a, b) => b.totalPoints - a.totalPoints)
 }
 
+export function mergeLeaderboardWithRoster(
+  members: readonly { userId: string; displayName: string }[],
+  board: readonly PlayerTotalScore[],
+): PlayerTotalScore[] {
+  const byUser = new Map(board.map((row) => [row.userId, row]))
+  return members
+    .map((member) => {
+      const existing = byUser.get(member.userId)
+      if (existing) return existing
+      return {
+        userId: member.userId,
+        displayName: member.displayName,
+        totalPoints: 0,
+        roundPoints: [],
+      }
+    })
+    .sort((a, b) => b.totalPoints - a.totalPoints)
+}
+
 export function subscribeLobbyGame(
   code: string,
   onSync: (sync: LobbyGameSync) => void,
@@ -219,7 +248,51 @@ export const PLAYER_GUESS_COLORS = [
   '#db2777',
 ] as const
 
-export function colorForPlayer(_userId: string, you: boolean, index: number): string {
-  if (you) return '#dc2626'
-  return PLAYER_GUESS_COLORS[index % PLAYER_GUESS_COLORS.length] ?? '#2563eb'
+/** Uses fetchLobbyMembers order (host first, then joined_at). */
+export function rosterUserIds(members: readonly { userId: string }[]): string[] {
+  return members.map((member) => member.userId)
+}
+
+export function colorForPlayer(userId: string, rosterIds: readonly string[]): string {
+  const index = rosterIds.indexOf(userId)
+  const slot = index >= 0 ? index : 0
+  return PLAYER_GUESS_COLORS[slot % PLAYER_GUESS_COLORS.length] ?? '#2563eb'
+}
+
+export type RoundRevealRow = {
+  userId: string
+  displayName: string
+  guess: LatLngGuess | null
+  points: number
+  distanceM: number | null
+  hasSubmitted: boolean
+}
+
+/** One row per lobby member; merges in round guesses when present. */
+export function allLobbyMembersSubmitted(
+  members: readonly { userId: string }[],
+  guesses: readonly RoundGuessRow[],
+): boolean {
+  if (members.length === 0) return false
+  const submitted = new Set(guesses.map((row) => row.userId))
+  return members.every((member) => submitted.has(member.userId))
+}
+
+export function mergeRoundReveal(
+  members: readonly { userId: string; displayName: string }[],
+  guesses: readonly RoundGuessRow[],
+): RoundRevealRow[] {
+  const guessByUser = new Map(guesses.map((row) => [row.userId, row]))
+
+  return members.map((member) => {
+    const row = guessByUser.get(member.userId)
+    return {
+      userId: member.userId,
+      displayName: member.displayName,
+      guess: row?.guess ?? null,
+      points: row?.points ?? 0,
+      distanceM: row?.distanceM ?? null,
+      hasSubmitted: row != null,
+    }
+  })
 }

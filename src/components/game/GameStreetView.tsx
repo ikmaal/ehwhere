@@ -9,9 +9,18 @@ type ViewMode = 'loading' | 'street' | 'aerial'
 
 type GameStreetViewProps = {
   location: SingaporeLocation
+  /** Changes heading slightly per round so repeats feel less identical. */
+  viewVariant?: number
 }
 
-export function GameStreetView({ location }: GameStreetViewProps) {
+function streetViewHeading(location: SingaporeLocation, viewVariant: number): number {
+  let seed = 0
+  for (const char of location.id) seed += char.charCodeAt(0)
+  const jitter = ((seed * 13 + viewVariant * 47) % 140) - 70
+  return (location.heading + jitter + 360) % 360
+}
+
+export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProps) {
   const panoRef = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<ViewMode>(mapsApiKey ? 'loading' : 'aerial')
 
@@ -31,9 +40,10 @@ export function GameStreetView({ location }: GameStreetViewProps) {
           return
         }
 
+        const heading = streetViewHeading(location, viewVariant)
         const panorama = new google.maps.StreetViewPanorama(panoRef.current, {
           position: { lat: location.lat, lng: location.lng },
-          pov: { heading: location.heading, pitch: 0 },
+          pov: { heading, pitch: 0 },
           zoom: 1,
           addressControl: false,
           fullscreenControl: false,
@@ -49,7 +59,7 @@ export function GameStreetView({ location }: GameStreetViewProps) {
 
         const service = new google.maps.StreetViewService()
         service.getPanorama(
-          { location: { lat: location.lat, lng: location.lng }, radius: 200 },
+          { location: { lat: location.lat, lng: location.lng }, radius: 75 },
           (data, status) => {
             if (cancelled) return
             if (status === google.maps.StreetViewStatus.OK && data?.location?.pano) {
@@ -57,7 +67,7 @@ export function GameStreetView({ location }: GameStreetViewProps) {
               if (data.location.latLng) {
                 panorama.setPosition(data.location.latLng)
               }
-              panorama.setPov({ heading: location.heading, pitch: 0 })
+              panorama.setPov({ heading, pitch: 0 })
               setMode('street')
               window.setTimeout(() => {
                 window.dispatchEvent(new Event('resize'))
@@ -75,7 +85,7 @@ export function GameStreetView({ location }: GameStreetViewProps) {
     return () => {
       cancelled = true
     }
-  }, [location])
+  }, [location, viewVariant])
 
   return (
     <div className="game-street">

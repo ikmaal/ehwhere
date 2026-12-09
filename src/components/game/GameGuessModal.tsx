@@ -28,6 +28,10 @@ type GameGuessModalProps = {
   playerPins?: MapPlayerPin[]
   playerResults?: PlayerRevealRow[]
   waitingForHost?: boolean
+  hostWaitingForPlayers?: boolean
+  hostWaitingLabel?: string
+  waitingForOthers?: boolean
+  waitingForOthersLabel?: string
 }
 
 export function GameGuessModal({
@@ -47,6 +51,10 @@ export function GameGuessModal({
   playerPins = [],
   playerResults = [],
   waitingForHost = false,
+  hostWaitingForPlayers = false,
+  hostWaitingLabel = 'Waiting for all players to finish this round…',
+  waitingForOthers = false,
+  waitingForOthersLabel = 'Waiting for everyone to finish this round…',
 }: GameGuessModalProps) {
   const [mapReady, setMapReady] = useState(false)
 
@@ -140,10 +148,16 @@ export function GameGuessModal({
               : 'game-guess-modal__actions'
           }
         >
+          {readOnly && waitingForOthers ? (
+            <p className="game-guess-modal__waiting-host">{waitingForOthersLabel}</p>
+          ) : null}
           {readOnly && waitingForHost ? (
             <p className="game-guess-modal__waiting-host">Waiting for the host to continue…</p>
           ) : null}
-          {readOnly && onNextRound && !waitingForHost ? (
+          {readOnly && hostWaitingForPlayers ? (
+            <p className="game-guess-modal__waiting-host">{hostWaitingLabel}</p>
+          ) : null}
+          {readOnly && onNextRound && !waitingForHost && !hostWaitingForPlayers ? (
             <button type="button" className="game-guess-modal__submit" onClick={onNextRound}>
               {nextRoundLabel}
             </button>

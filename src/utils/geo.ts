@@ -23,6 +23,43 @@ export function scoreFromDistance(distanceM: number): number {
   return Math.round(Math.max(0, Math.min(5000, points)))
 }
 
+export type RoundScoreBreakdown = {
+  basePoints: number
+  speedBonus: number
+  points: number
+}
+
+/**
+ * Classic: accuracy only. Time Pressure: up to +50% of base points as speed bonus
+ * (more time left on the clock × better pin).
+ */
+export function scoreRound(
+  distanceM: number,
+  options: {
+    timePressure: boolean
+    timeRemainingSec: number
+    roundDurationSec: number
+    hadGuess: boolean
+  },
+): RoundScoreBreakdown {
+  const basePoints = options.hadGuess ? scoreFromDistance(distanceM) : 0
+  if (
+    !options.timePressure ||
+    !options.hadGuess ||
+    options.roundDurationSec <= 0 ||
+    basePoints === 0
+  ) {
+    return { basePoints, speedBonus: 0, points: basePoints }
+  }
+
+  const speedRatio = Math.max(
+    0,
+    Math.min(1, options.timeRemainingSec / options.roundDurationSec),
+  )
+  const speedBonus = Math.round(basePoints * speedRatio * 0.5)
+  return { basePoints, speedBonus, points: basePoints + speedBonus }
+}
+
 export function formatDistance(distanceM: number): string {
   if (!Number.isFinite(distanceM)) {
     return '—'
