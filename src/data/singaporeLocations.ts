@@ -1,3 +1,8 @@
+import {
+  SINGAPORE_PLAY_BOUNDS,
+  SINGAPORE_PLAY_CENTER,
+} from '../utils/singaporeBoundary'
+
 export type SingaporeLocation = {
   id: string
   lat: number
@@ -60,9 +65,7 @@ export const SINGAPORE_LOCATIONS: SingaporeLocation[] = [
   { id: 'farrer', lat: 1.312477, lng: 103.854401, heading: 60, label: 'Farrer Park' },
 ]
 
-export const SINGAPORE_MAP_CENTER = { lat: 1.3521, lng: 103.8198 }
+export const SINGAPORE_MAP_CENTER = SINGAPORE_PLAY_CENTER
 
-export const SINGAPORE_MAP_BOUNDS: [[number, number], [number, number]] = [
-  [1.12, 103.58],
-  [1.48, 104.12],
-]
+/** Leaflet bounds for the guess map (GeoGuessr play polygon). */
+export const SINGAPORE_MAP_BOUNDS = SINGAPORE_PLAY_BOUNDS

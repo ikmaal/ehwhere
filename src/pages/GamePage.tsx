@@ -30,6 +30,7 @@ import {
   saveActiveGame,
   type GameNavigationState,
 } from '../utils/game'
+import { isInsideSingaporePlayArea } from '../utils/singaporeBoundary'
 
 type RoundResult = {
   location: SingaporeLocation
@@ -325,6 +326,11 @@ export function GamePage() {
 
   function handleSubmitGuess() {
     if (!guess || phase !== 'playing') return
+    if (!isInsideSingaporePlayArea(guess.lat, guess.lng)) {
+      setSyncError('Place your pin inside the Singapore play area.')
+      return
+    }
+    setSyncError(null)
     finishRound(guess, timeLeftRef.current)
   }
 
