@@ -4,6 +4,7 @@ import { ChevronLeft, Pencil, Crown, MapPin, LogOut } from 'lucide-react'
 import { ProfileEditModal } from './ProfileEditModal'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl, getDisplayName } from '../utils/auth'
+import { ProfileGameHistory } from './ProfileGameHistory'
 
 const heroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 const defaultAvatarUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
@@ -62,6 +63,8 @@ export function ProfileAccountView() {
           <MapPin className="profile-badge__pin" size={14} strokeWidth={2} />
           <span>Singapore Explorer</span>
         </div>
+
+        <ProfileGameHistory user={user} />
 
         <button
           type="button"

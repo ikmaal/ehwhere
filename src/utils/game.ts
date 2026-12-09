@@ -53,6 +53,14 @@ export function loadActiveGame(): GameNavigationState | null {
   }
 }
 
+export function clearActiveGame() {
+  try {
+    sessionStorage.removeItem(ACTIVE_GAME_KEY)
+  } catch {
+    // ignore
+  }
+}
+
 function shuffleLocations(pool: SingaporeLocation[]): SingaporeLocation[] {
   const items = [...pool]
   for (let i = items.length - 1; i > 0; i -= 1) {

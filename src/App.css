@@ -323,6 +323,45 @@
   overflow: hidden;
 }
 
+.leaderboard-coming-soon {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 20px 48px;
+  text-align: center;
+}
+
+.leaderboard-coming-soon__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--bg-soft);
+  color: #e8b923;
+}
+
+.leaderboard-coming-soon__title {
+  margin: 8px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.leaderboard-coming-soon__text {
+  margin: 0;
+  max-width: 260px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
 .page-title {
   margin: 0 0 24px;
   font-size: 28px;
@@ -1371,6 +1410,7 @@
   position: relative;
   padding: 0;
   background: #f3f5f8;
+  overflow-y: auto;
 }
 
 .profile-hero {
@@ -1481,8 +1521,80 @@
   fill: #e63535;
 }
 
+.profile-history {
+  width: 100%;
+  margin-top: 22px;
+  text-align: left;
+}
+
+.profile-history__title {
+  margin: 0 0 10px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 16px;
+  font-weight: 800;
+  color: #1a1c1f;
+}
+
+.profile-history__empty {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #5c6370;
+}
+
+.profile-history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 40svh;
+  overflow-y: auto;
+}
+
+.profile-history__card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #e8eaed;
+  background: #fafbfc;
+}
+
+.profile-history__mode {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e3a5f;
+}
+
+.profile-history__meta {
+  margin: 4px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #5c6370;
+}
+
+.profile-history__standings {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid #e8eaed;
+}
+
+.profile-history__standing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #35393f;
+}
+
 .profile-sign-out {
-  margin-top: auto;
+  margin-top: 16px;
   margin-bottom: 8px;
   display: inline-flex;
   align-items: center;
@@ -1862,6 +1974,47 @@
   font-weight: 800;
   line-height: 1.1;
   color: #1a1c1f;
+}
+
+.game-score-reveal {
+  margin: 6px 0 4px;
+  text-align: center;
+}
+
+.game-score-reveal__main {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #1a1c1f;
+}
+
+.game-score-reveal__suffix {
+  margin-left: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #5c6370;
+}
+
+.game-score-reveal__speed {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #b45309;
+  letter-spacing: 0.01em;
+}
+
+.game-score-reveal--sheet {
+  margin: 0 0 6px;
+}
+
+.game-score-reveal--sheet .game-score-reveal__main {
+  font-size: 32px;
+}
+
+.game-score-reveal--sheet .game-score-reveal__speed {
+  font-size: 15px;
 }
 
 .game-guess-modal__reveal-distance {

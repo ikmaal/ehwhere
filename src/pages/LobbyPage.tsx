@@ -64,6 +64,7 @@ export function LobbyPage() {
   const tryEnterSharedGame = useCallback(
     (nextRoom: LobbyRoom) => {
       if (nextRoom.status !== 'playing' || !nextRoom.locationIds?.length) return
+      if (nextRoom.gamePhase === 'finished') return
       if (launchedRef.current) return
       launchedRef.current = true
       const gameState = {

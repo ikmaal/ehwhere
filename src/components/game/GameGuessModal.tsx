@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { isCartoConfigured } from '../../utils/carto'
 import { GameGuessMap, type LatLngGuess, type MapPlayerPin } from './GameGuessMap'
+import { RoundScoreDisplay } from './RoundScoreDisplay'
 
 export type PlayerRevealRow = {
   userId: string
@@ -22,6 +23,9 @@ type GameGuessModalProps = {
   readOnly?: boolean
   distanceLabel?: string | null
   pointsLabel?: string | null
+  roundBasePoints?: number | null
+  roundSpeedBonus?: number | null
+  pointsSuffix?: string | null
   locationLabel?: string | null
   onNextRound?: () => void
   nextRoundLabel?: string
@@ -45,6 +49,9 @@ export function GameGuessModal({
   readOnly = false,
   distanceLabel = null,
   pointsLabel = null,
+  roundBasePoints = null,
+  roundSpeedBonus = null,
+  pointsSuffix = null,
   locationLabel = null,
   onNextRound,
   nextRoundLabel = 'Next round',
@@ -87,7 +94,16 @@ export function GameGuessModal({
         ) : null}
         {readOnly ? (
           <div className="game-guess-modal__reveal-stats">
-            <p className="game-guess-modal__reveal-points">{pointsLabel ?? '0 points'}</p>
+            {roundBasePoints != null ? (
+              <RoundScoreDisplay
+                basePoints={roundBasePoints}
+                speedBonus={roundSpeedBonus ?? 0}
+                suffix={pointsSuffix ?? undefined}
+                variant="modal"
+              />
+            ) : (
+              <p className="game-guess-modal__reveal-points">{pointsLabel ?? '0 points'}</p>
+            )}
             {distanceLabel ? (
               <p className="game-guess-modal__reveal-distance">{distanceLabel}</p>
             ) : null}

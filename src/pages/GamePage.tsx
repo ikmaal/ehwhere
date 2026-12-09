@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Crown, MapPin, Timer } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import { GameGuessModal } from '../components/game/GameGuessModal'
+import { RoundScoreDisplay } from '../components/game/RoundScoreDisplay'
 import type { LatLngGuess } from '../components/game/GameGuessMap'
 import { GameStreetView } from '../components/game/GameStreetView'
 import type { SingaporeLocation } from '../data/singaporeLocations'
@@ -25,12 +26,15 @@ import {
 } from '../utils/gameApi'
 import { fetchLobbyMembers, type LobbyMember } from '../utils/lobbyApi'
 import {
+  clearActiveGame,
   loadActiveGame,
   resolveRoundLocations,
   saveActiveGame,
   type GameNavigationState,
 } from '../utils/game'
 import { isInsideSingaporePlayArea } from '../utils/singaporeBoundary'
+import { recordFinishedLobbyGame } from '../utils/gameHistoryApi'
+import { clearActiveLobby } from '../utils/lobby'
 
 type RoundResult = {
   location: SingaporeLocation
@@ -83,24 +87,18 @@ export function GamePage() {
   const timeLeftRef = useRef(timeLeft)
   const roundEndingRef = useRef(false)
   const roundIndexRef = useRef(roundIndex)
+  const historyRecordedRef = useRef(false)
 
   guessRef.current = guess
   timeLeftRef.current = timeLeft
   roundIndexRef.current = roundIndex
 
   const timePressure = isTimePressureMode(config?.gameMode ?? '')
-
-  function formatPointsLabel(points: number, speedBonus: number): string {
-    if (timePressure && speedBonus > 0) {
-      return `${points.toLocaleString()} points (+${speedBonus.toLocaleString()} speed)`
-    }
-    return `${points.toLocaleString()} points`
-  }
-
   const isHost = !isMultiplayer || (user?.id != null && user.id === hostId)
 
   const resetForRound = useCallback(
     (nextRoundIndex: number) => {
+      historyRecordedRef.current = false
       roundEndingRef.current = false
       setRoundIndex(nextRoundIndex)
       setGuess(null)
@@ -160,6 +158,13 @@ export function GamePage() {
     const timer = window.setInterval(loadGuesses, 2500)
     return () => window.clearInterval(timer)
   }, [config?.code, isMultiplayer, phase, roundIndex])
+
+  useEffect(() => {
+    if (!isMultiplayer || phase !== 'finished' || !config?.code) return
+    if (historyRecordedRef.current) return
+    historyRecordedRef.current = true
+    void recordFinishedLobbyGame(config.code)
+  }, [config?.code, isMultiplayer, phase])
 
   useEffect(() => {
     if (!isMultiplayer || phase !== 'finished' || !config?.code) return
@@ -349,7 +354,10 @@ export function GamePage() {
             type="button"
             className="game-hud__btn"
             aria-label="Leave game"
-            onClick={() => navigate('/lobby')}
+            onClick={() => {
+              if (phase === 'finished') clearActiveGame()
+              navigate('/lobby')
+            }}
           >
             <ArrowLeft size={20} strokeWidth={2} />
           </button>
@@ -400,12 +408,10 @@ export function GamePage() {
           onClose={() => setGuessModalOpen(false)}
           onSubmit={handleSubmitGuess}
           readOnly={phase === 'result'}
-          pointsLabel={
-            phase === 'result' && roundResult && !useMultiReveal
-              ? formatPointsLabel(roundResult.points, roundResult.speedBonus)
-              : phase === 'result' && roundResult && useMultiReveal
-                ? `${formatPointsLabel(roundResult.points, roundResult.speedBonus)} (you)`
-                : null
+          roundBasePoints={phase === 'result' && roundResult ? roundResult.basePoints : null}
+          roundSpeedBonus={phase === 'result' && roundResult ? roundResult.speedBonus : null}
+          pointsSuffix={
+            phase === 'result' && roundResult && useMultiReveal ? '(you)' : null
           }
           distanceLabel={
             phase === 'result' && roundResult && !useMultiReveal
@@ -434,9 +440,11 @@ export function GamePage() {
 
         {phase === 'result' && roundResult && !guessModalOpen ? (
           <div className="game-result-sheet" role="dialog" aria-modal="true">
-            <h2 className="game-result-sheet__title">
-              {formatPointsLabel(roundResult.points, roundResult.speedBonus)}
-            </h2>
+            <RoundScoreDisplay
+              basePoints={roundResult.basePoints}
+              speedBonus={roundResult.speedBonus}
+              variant="sheet"
+            />
             <p className="game-result-sheet__meta">
               {roundResult.guess
                 ? formatDistance(roundResult.distanceM)
@@ -504,13 +512,24 @@ export function GamePage() {
                 </ul>
               </>
             )}
-            <button type="button" className="game-finish__btn" onClick={() => navigate('/lobby')}>
+            <button
+              type="button"
+              className="game-finish__btn"
+              onClick={() => {
+                clearActiveGame()
+                navigate('/lobby')
+              }}
+            >
               Back to lobby
             </button>
             <button
               type="button"
               className="game-finish__btn game-finish__btn--primary"
-              onClick={() => navigate('/')}
+              onClick={() => {
+                clearActiveGame()
+                clearActiveLobby()
+                navigate('/')
+              }}
             >
               Home
             </button>
