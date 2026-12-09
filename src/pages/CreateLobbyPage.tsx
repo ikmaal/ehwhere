@@ -9,6 +9,9 @@ import {
   UserPlus,
   Check,
 } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
+import { isSupabaseConfigured } from '../lib/supabase'
+import { createOnlineLobby, lobbyRoomToNavigation } from '../utils/lobbyApi'
 import {
   formatRoundsLabel,
   formatTimeLabel,
@@ -33,10 +36,13 @@ const PICKER_TITLES: Record<PickerKind, string> = {
 
 export function CreateLobbyPage() {
   const navigate = useNavigate()
+  const { ensureLobbySession } = useAuth()
   const [gameMode, setGameMode] = useState<(typeof GAME_MODES)[number]>('Classic')
   const [rounds, setRounds] = useState<number>(5)
   const [timeMinutes, setTimeMinutes] = useState<number>(1)
   const [picker, setPicker] = useState<PickerKind | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
 
   const rows = [
     {
@@ -60,6 +66,41 @@ export function CreateLobbyPage() {
   ]
 
   const closePicker = () => setPicker(null)
+
+  async function handleCreateLobby() {
+    const settings = { gameMode, rounds, timeMinutes }
+    setCreateError(null)
+    setCreating(true)
+
+    if (isSupabaseConfigured) {
+      const { user, error: sessionError } = await ensureLobbySession()
+      if (sessionError || !user) {
+        setCreating(false)
+        setCreateError(sessionError ?? 'Could not create a lobby. Try again.')
+        return
+      }
+
+      const { lobby, error } = await createOnlineLobby(settings, user)
+      setCreating(false)
+      if (error || !lobby) {
+        setCreateError(error ?? 'Could not create lobby.')
+        return
+      }
+
+      const navigationState = lobbyRoomToNavigation(lobby)
+      saveActiveLobby(navigationState)
+      navigate('/lobby', { state: navigationState })
+      return
+    }
+
+    const lobby = {
+      code: generateLobbyCode(),
+      ...settings,
+    }
+    saveActiveLobby(lobby)
+    setCreating(false)
+    navigate('/lobby', { state: lobby })
+  }
 
   return (
     <main className="screen screen--create-lobby screen--with-nav">
@@ -118,22 +159,18 @@ export function CreateLobbyPage() {
           ))}
         </ul>
 
+        {createError ? (
+          <p className="sign-in-banner sign-in-banner--error">{createError}</p>
+        ) : null}
+
         <button
           type="button"
           className="lobby-create"
-          onClick={() => {
-            const lobby = {
-              code: generateLobbyCode(),
-              gameMode,
-              rounds,
-              timeMinutes,
-            }
-            saveActiveLobby(lobby)
-            navigate('/lobby', { state: lobby })
-          }}
+          disabled={creating}
+          onClick={() => void handleCreateLobby()}
         >
           <UserPlus size={20} strokeWidth={2} />
-          Create Lobby
+          {creating ? 'Creating…' : 'Create Lobby'}
         </button>
       </div>
 

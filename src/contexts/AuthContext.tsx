@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
+import { ensureLobbySession as ensureLobbySessionUtil } from '../utils/lobbySession'
 
 type AuthContextValue = {
   session: Session | null
@@ -23,6 +24,7 @@ type AuthContextValue = {
   ) => Promise<{ error: string | null; needsEmailConfirmation: boolean }>
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<{ error: string | null }>
+  ensureLobbySession: () => Promise<{ user: User | null; error: string | null }>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -92,6 +94,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await getSupabase().auth.signOut()
   }, [])
 
+  const ensureLobbySession = useCallback(async () => ensureLobbySessionUtil(), [])
+
   const resetPassword = useCallback(async (email: string) => {
     if (!isSupabaseConfigured) {
       return { error: 'Supabase is not configured on this build.' }
@@ -111,8 +115,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUp,
       signOut,
       resetPassword,
+      ensureLobbySession,
     }),
-    [session, loading, signIn, signUp, signOut, resetPassword],
+    [session, loading, signIn, signUp, signOut, resetPassword, ensureLobbySession],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

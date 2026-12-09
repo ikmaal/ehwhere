@@ -1,6 +1,9 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Hash, X } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
+import { isSupabaseConfigured } from '../lib/supabase'
+import { joinOnlineLobby, lobbyRoomToNavigation } from '../utils/lobbyApi'
 import {
   findLobbyByCode,
   formatLobbyCodeInput,
@@ -17,6 +20,7 @@ type JoinLobbyModalProps = {
 
 export function JoinLobbyModal({ open, initialCode = '', onClose }: JoinLobbyModalProps) {
   const navigate = useNavigate()
+  const { ensureLobbySession } = useAuth()
   const titleId = useId()
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +42,7 @@ export function JoinLobbyModal({ open, initialCode = '', onClose }: JoinLobbyMod
     setCode(formatLobbyCodeInput(next))
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const normalized = normalizeLobbyCode(code)
     if (!isValidLobbyCode(normalized)) {
@@ -47,17 +51,40 @@ export function JoinLobbyModal({ open, initialCode = '', onClose }: JoinLobbyMod
     }
 
     setBusy(true)
-    const lobby = findLobbyByCode(normalized)
-    setBusy(false)
+    setError(null)
 
-    if (!lobby) {
+    if (isSupabaseConfigured) {
+      const { user, error: sessionError } = await ensureLobbySession()
+      if (sessionError || !user) {
+        setBusy(false)
+        setError(sessionError ?? 'Could not join right now. Try again.')
+        return
+      }
+
+      const { lobby, error: joinError } = await joinOnlineLobby(normalized, user)
+      setBusy(false)
+      if (joinError || !lobby) {
+        setError(joinError ?? 'Lobby not found. Check the code and try again.')
+        return
+      }
+
+      const navigationState = lobbyRoomToNavigation(lobby)
+      saveActiveLobby(navigationState)
+      onClose()
+      navigate('/lobby', { state: navigationState })
+      return
+    }
+
+    const localLobby = findLobbyByCode(normalized)
+    setBusy(false)
+    if (!localLobby) {
       setError('Lobby not found. Check the code and try again.')
       return
     }
 
-    saveActiveLobby(lobby)
+    saveActiveLobby(localLobby)
     onClose()
-    navigate('/lobby', { state: lobby })
+    navigate('/lobby', { state: localLobby })
   }
 
   return (
@@ -112,7 +139,11 @@ export function JoinLobbyModal({ open, initialCode = '', onClose }: JoinLobbyMod
             </p>
           ) : null}
 
-          <button type="submit" className="lobby-create join-lobby-modal__submit" disabled={!codeReady || busy}>
+          <button
+            type="submit"
+            className="lobby-create join-lobby-modal__submit"
+            disabled={!codeReady || busy}
+          >
             {busy ? 'Joining…' : 'Join Lobby'}
           </button>
         </form>

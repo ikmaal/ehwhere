@@ -34,8 +34,16 @@ Restart `npm run dev` after changing env vars.
 3. **Authentication → URL configuration** — add your site URLs (e.g. `http://localhost:5173` and your GitHub Pages URL) to **Redirect URLs** for password reset.
 4. **SQL Editor** — run [`supabase/schema.sql`](./supabase/schema.sql) to create the `profiles` table and auto-fill display names on sign-up.
 5. **SQL Editor** — run [`supabase/storage.sql`](./supabase/storage.sql) to enable profile picture uploads (`avatars` bucket).
+6. **SQL Editor** — run [`supabase/lobbies.sql`](./supabase/lobbies.sql) for online lobby codes, player rosters, and shared game start.
+7. **Database → Publications** — ensure `lobbies` and `lobby_members` are enabled for `supabase_realtime` (required so joiners see new players and auto-start when the host begins).
 
 If saving a profile says **permission denied for table profiles**, run [`supabase/fix-profiles-permissions.sql`](./supabase/fix-profiles-permissions.sql) once in the SQL Editor.
+
+**Multiplayer lobbies** use a lightweight **guest session** (Supabase anonymous auth) when someone is not signed in — no email or password needed for create/join. Optional: sign in on Profile for a display name and avatar that show in the lobby.
+
+In Supabase **Authentication → Providers**, enable **Anonymous sign-ins**.
+
+The host creates a lobby; friends join with the same code on **Join Game**. When the host taps **Start Game**, everyone in the lobby enters the same rounds together.
 
 The **anon** key is safe in the frontend; do not put the **service_role** key in this app.
 

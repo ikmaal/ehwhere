@@ -1,0 +1,272 @@
+import type { User } from '@supabase/supabase-js'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
+import { getAvatarUrl, getDisplayName } from './auth'
+import {
+  generateLobbyCode,
+  isValidLobbyCode,
+  normalizeLobbyCode,
+  type LobbyNavigationState,
+} from './lobby'
+
+export type LobbyMember = {
+  userId: string
+  displayName: string
+  avatarUrl: string | null
+  isHost: boolean
+}
+
+export type LobbyRoom = LobbyNavigationState & {
+  hostId: string
+  status: 'waiting' | 'playing'
+  locationIds: string[] | null
+}
+
+type LobbyRow = {
+  code: string
+  host_id: string
+  game_mode: string
+  rounds: number
+  time_minutes: number
+  status: 'waiting' | 'playing'
+  location_ids: string[] | null
+}
+
+type LobbyMemberRow = {
+  user_id: string
+  display_name: string
+  avatar_url: string | null
+  is_host: boolean
+}
+
+function memberPayload(user: User) {
+  return {
+    user_id: user.id,
+    display_name: getDisplayName(user),
+    avatar_url: getAvatarUrl(user),
+  }
+}
+
+function rowToRoom(row: LobbyRow): LobbyRoom {
+  return {
+    code: row.code,
+    hostId: row.host_id,
+    gameMode: row.game_mode,
+    rounds: row.rounds,
+    timeMinutes: row.time_minutes,
+    status: row.status,
+    locationIds: row.location_ids,
+  }
+}
+
+function rowToMember(row: LobbyMemberRow): LobbyMember {
+  return {
+    userId: row.user_id,
+    displayName: row.display_name,
+    avatarUrl: row.avatar_url,
+    isHost: row.is_host,
+  }
+}
+
+export async function fetchLobbyRoom(code: string): Promise<LobbyRoom | null> {
+  if (!isSupabaseConfigured) return null
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  const { data, error } = await supabase
+    .from('lobbies')
+    .select('code, host_id, game_mode, rounds, time_minutes, status, location_ids')
+    .eq('code', normalized)
+    .maybeSingle()
+
+  if (error || !data) return null
+  return rowToRoom(data as LobbyRow)
+}
+
+export async function fetchLobbyMembers(code: string): Promise<LobbyMember[]> {
+  if (!isSupabaseConfigured) return []
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  const { data, error } = await supabase
+    .from('lobby_members')
+    .select('user_id, display_name, avatar_url, is_host')
+    .eq('lobby_code', normalized)
+    .order('is_host', { ascending: false })
+    .order('joined_at', { ascending: true })
+
+  if (error || !data) return []
+  return (data as LobbyMemberRow[]).map(rowToMember)
+}
+
+async function insertHostMember(code: string, user: User) {
+  const supabase = getSupabase()
+  const { error } = await supabase.from('lobby_members').insert({
+    lobby_code: code,
+    ...memberPayload(user),
+    is_host: true,
+  })
+  return error?.message ?? null
+}
+
+export async function createOnlineLobby(
+  settings: Omit<LobbyNavigationState, 'code'>,
+  user: User,
+): Promise<{ lobby: LobbyRoom | null; error: string | null }> {
+  if (!isSupabaseConfigured) {
+    return { lobby: null, error: 'Online lobbies require Supabase. Check your .env.local settings.' }
+  }
+
+  const supabase = getSupabase()
+  let lastError: string | null = null
+
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const code = generateLobbyCode()
+    const { data, error } = await supabase
+      .from('lobbies')
+      .insert({
+        code,
+        host_id: user.id,
+        game_mode: settings.gameMode,
+        rounds: settings.rounds,
+        time_minutes: settings.timeMinutes,
+        status: 'waiting',
+      })
+      .select('code, host_id, game_mode, rounds, time_minutes, status, location_ids')
+      .single()
+
+    if (error) {
+      lastError = error.message
+      if (error.code === '23505') continue
+      return { lobby: null, error: error.message }
+    }
+
+    const hostError = await insertHostMember(code, user)
+    if (hostError) {
+      await supabase.from('lobbies').delete().eq('code', code)
+      return { lobby: null, error: hostError }
+    }
+
+    return { lobby: rowToRoom(data as LobbyRow), error: null }
+  }
+
+  return { lobby: null, error: lastError ?? 'Could not create a lobby code. Try again.' }
+}
+
+export async function joinOnlineLobby(
+  rawCode: string,
+  user: User,
+): Promise<{ lobby: LobbyRoom | null; error: string | null }> {
+  if (!isSupabaseConfigured) {
+    return { lobby: null, error: 'Online lobbies require Supabase. Check your .env.local settings.' }
+  }
+
+  const code = normalizeLobbyCode(rawCode)
+  if (!isValidLobbyCode(code)) {
+    return { lobby: null, error: 'Enter a valid code like EHW4K9.' }
+  }
+
+  const room = await fetchLobbyRoom(code)
+  if (!room) {
+    return { lobby: null, error: 'Lobby not found. Check the code and try again.' }
+  }
+  if (room.status !== 'waiting') {
+    return { lobby: null, error: 'This game has already started.' }
+  }
+
+  const members = await fetchLobbyMembers(code)
+  const alreadyJoined = members.some((member) => member.userId === user.id)
+  if (!alreadyJoined && members.length >= 5) {
+    return { lobby: null, error: 'This lobby is full.' }
+  }
+
+  if (!alreadyJoined) {
+    const supabase = getSupabase()
+    const { error } = await supabase.from('lobby_members').insert({
+      lobby_code: code,
+      ...memberPayload(user),
+      is_host: false,
+    })
+    if (error) {
+      return { lobby: null, error: error.message }
+    }
+  }
+
+  return { lobby: room, error: null }
+}
+
+export async function startOnlineGame(
+  code: string,
+  hostUserId: string,
+  locationIds: string[],
+): Promise<string | null> {
+  if (!isSupabaseConfigured) return 'Supabase is not configured.'
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  const { error } = await supabase
+    .from('lobbies')
+    .update({
+      status: 'playing',
+      location_ids: locationIds,
+      started_at: new Date().toISOString(),
+    })
+    .eq('code', normalized)
+    .eq('host_id', hostUserId)
+    .eq('status', 'waiting')
+
+  return error?.message ?? null
+}
+
+export type LobbySubscription = {
+  onRoomUpdate: (room: LobbyRoom) => void
+  onMembersUpdate: (members: LobbyMember[]) => void
+}
+
+export function subscribeLobbyRoom(
+  code: string,
+  handlers: LobbySubscription,
+): () => void {
+  if (!isSupabaseConfigured) return () => undefined
+
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  let channel: RealtimeChannel | null = null
+
+  const refreshMembers = () => {
+    void fetchLobbyMembers(normalized).then(handlers.onMembersUpdate)
+  }
+
+  const refreshRoom = () => {
+    void fetchLobbyRoom(normalized).then((room) => {
+      if (room) handlers.onRoomUpdate(room)
+    })
+  }
+
+  channel = supabase
+    .channel(`lobby:${normalized}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'lobbies', filter: `code=eq.${normalized}` },
+      () => refreshRoom(),
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'lobby_members', filter: `lobby_code=eq.${normalized}` },
+      () => refreshMembers(),
+    )
+    .subscribe()
+
+  refreshRoom()
+  refreshMembers()
+
+  return () => {
+    if (channel) void supabase.removeChannel(channel)
+  }
+}
+
+export function lobbyRoomToNavigation(room: LobbyRoom): LobbyNavigationState {
+  return {
+    code: room.code,
+    gameMode: room.gameMode,
+    rounds: room.rounds,
+    timeMinutes: room.timeMinutes,
+  }
+}

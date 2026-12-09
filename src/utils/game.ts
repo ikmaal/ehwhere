@@ -6,6 +6,8 @@ export type GameNavigationState = {
   timeMinutes: number
   gameMode: string
   code?: string
+  /** When set, all players in a lobby use the same round locations. */
+  locationIds?: string[]
 }
 
 const ACTIVE_GAME_KEY = 'ehwhere.activeGame'
@@ -44,4 +46,18 @@ export function pickRoundLocations(roundCount: number): SingaporeLocation[] {
     ;[pool[i], pool[j]] = [pool[j]!, pool[i]!]
   }
   return pool.slice(0, Math.min(roundCount, pool.length))
+}
+
+export function resolveRoundLocations(game: GameNavigationState): SingaporeLocation[] {
+  if (game.locationIds?.length) {
+    const byId = new Map(SINGAPORE_LOCATIONS.map((location) => [location.id, location]))
+    return game.locationIds
+      .map((id) => byId.get(id))
+      .filter((location): location is SingaporeLocation => Boolean(location))
+  }
+  return pickRoundLocations(game.rounds)
+}
+
+export function locationIdsForRounds(roundCount: number): string[] {
+  return pickRoundLocations(roundCount).map((location) => location.id)
 }

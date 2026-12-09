@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -19,7 +19,17 @@ import {
 } from '../utils/lobby'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl, getDisplayName } from '../utils/auth'
-import { lobbyToGameState, saveActiveGame } from '../utils/game'
+import { isSupabaseConfigured } from '../lib/supabase'
+import {
+  fetchLobbyMembers,
+  fetchLobbyRoom,
+  lobbyRoomToNavigation,
+  startOnlineGame,
+  subscribeLobbyRoom,
+  type LobbyMember,
+  type LobbyRoom,
+} from '../utils/lobbyApi'
+import { locationIdsForRounds, lobbyToGameState, saveActiveGame } from '../utils/game'
 
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const defaultAvatarUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
@@ -40,20 +50,110 @@ function useLobbyState(): LobbyNavigationState | null {
 
 export function LobbyPage() {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, loading: authLoading, ensureLobbySession } = useAuth()
   const lobby = useLobbyState()
   const [copied, setCopied] = useState(false)
+  const [room, setRoom] = useState<LobbyRoom | null>(null)
+  const [members, setMembers] = useState<LobbyMember[]>([])
+  const [lobbyError, setLobbyError] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [guestSessionReady, setGuestSessionReady] = useState(!isSupabaseConfigured)
+  const launchedRef = useRef(false)
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || authLoading) return
+    if (user) {
+      setGuestSessionReady(true)
+      return
+    }
+    if (!lobby?.code) return
+
+    let cancelled = false
+    void ensureLobbySession().then(({ error }) => {
+      if (cancelled) return
+      if (error) setLobbyError(error)
+      setGuestSessionReady(true)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [authLoading, ensureLobbySession, lobby?.code, user])
+
+  const onlineLobby = isSupabaseConfigured && Boolean(user)
+
+  useEffect(() => {
+    if (!lobby?.code || !onlineLobby) return
+
+    let cancelled = false
+
+    void (async () => {
+      const fetched = await fetchLobbyRoom(lobby.code)
+      if (cancelled) return
+      if (!fetched) {
+        setLobbyError('Lobby not found. It may have expired.')
+        return
+      }
+      setRoom(fetched)
+      const roster = await fetchLobbyMembers(lobby.code)
+      if (!cancelled) setMembers(roster)
+    })()
+
+    const unsubscribe = subscribeLobbyRoom(lobby.code, {
+      onRoomUpdate: (nextRoom) => {
+        setRoom(nextRoom)
+        if (
+          nextRoom.status === 'playing' &&
+          nextRoom.locationIds?.length &&
+          !launchedRef.current
+        ) {
+          launchedRef.current = true
+          const gameState = {
+            ...lobbyToGameState(lobbyRoomToNavigation(nextRoom)),
+            locationIds: nextRoom.locationIds,
+          }
+          saveActiveGame(gameState)
+          navigate('/game', { state: gameState })
+        }
+      },
+      onMembersUpdate: setMembers,
+    })
+
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [lobby?.code, navigate, onlineLobby])
 
   if (!lobby?.code) {
     return <Navigate to="/" replace state={{ joinLobby: true }} />
   }
 
-  const { code, gameMode, rounds, timeMinutes } = lobby
-  const hostName = user ? getDisplayName(user) : 'You'
-  const hostAvatarUrl = user ? (getAvatarUrl(user) ?? defaultAvatarUrl) : null
-  const players = [{ name: hostName, host: true as const, avatarUrl: hostAvatarUrl }]
-  const playerCount = players.length
-  const emptySlots = MAX_PLAYERS - playerCount
+  if (isSupabaseConfigured && (!guestSessionReady || authLoading)) {
+    return (
+      <main className="screen screen--lobby screen--with-nav">
+        <p className="profile-loading-text">Loading lobby…</p>
+      </main>
+    )
+  }
+
+  const { code, gameMode, rounds, timeMinutes } = room ?? lobby
+  const isHost = onlineLobby ? user?.id === room?.hostId : true
+
+  const fallbackPlayers: LobbyMember[] = user
+    ? [
+        {
+          userId: user.id,
+          displayName: getDisplayName(user),
+          avatarUrl: getAvatarUrl(user),
+          isHost: true,
+        },
+      ]
+    : []
+
+  const roster = onlineLobby && members.length > 0 ? members : fallbackPlayers
+  const playerCount = roster.length
+  const emptySlots = Math.max(0, MAX_PLAYERS - playerCount)
 
   const copyCode = async () => {
     try {
@@ -63,6 +163,31 @@ export function LobbyPage() {
     } catch {
       setCopied(false)
     }
+  }
+
+  async function handleStartGame() {
+    if (!lobby || !isHost || starting) return
+
+    const locationIds = locationIdsForRounds(rounds)
+    const gameState = {
+      ...lobbyToGameState(lobby),
+      locationIds,
+    }
+
+    if (onlineLobby && user && room) {
+      setStarting(true)
+      setLobbyError(null)
+      const error = await startOnlineGame(code, user.id, locationIds)
+      setStarting(false)
+      if (error) {
+        setLobbyError(error)
+        return
+      }
+    }
+
+    launchedRef.current = true
+    saveActiveGame(gameState)
+    navigate('/game', { state: gameState })
   }
 
   return (
@@ -117,24 +242,16 @@ export function LobbyPage() {
         </p>
 
         <ul className="lobby-players">
-          {players.map((player) => (
-            <li key={player.name} className="lobby-player">
-              {player.avatarUrl ? (
-                <img
-                  className="lobby-player__avatar lobby-player__avatar--photo"
-                  src={player.avatarUrl}
-                  alt=""
-                  decoding="async"
-                />
-              ) : (
-                <span className="lobby-player__avatar lobby-player__avatar--initial">{
-                  player.name.charAt(0)
-                }</span>
-              )}
-              {player.host ? (
-                <span className="lobby-player__badge">Host</span>
-              ) : null}
-              <span className="lobby-player__name">{player.name}</span>
+          {roster.map((player) => (
+            <li key={player.userId} className="lobby-player">
+              <img
+                className="lobby-player__avatar lobby-player__avatar--photo"
+                src={player.avatarUrl ?? defaultAvatarUrl}
+                alt=""
+                decoding="async"
+              />
+              {player.isHost ? <span className="lobby-player__badge">Host</span> : null}
+              <span className="lobby-player__name">{player.displayName}</span>
             </li>
           ))}
           {Array.from({ length: emptySlots }, (_, index) => (
@@ -149,6 +266,10 @@ export function LobbyPage() {
       </div>
 
       <div className="lobby-room-footer">
+        {lobbyError ? (
+          <p className="sign-in-banner sign-in-banner--error lobby-room-error">{lobbyError}</p>
+        ) : null}
+
         <section className="lobby-settings-card" aria-label="Lobby settings">
           <div className="lobby-settings-card__head">
             <Settings size={18} strokeWidth={2} />
@@ -181,18 +302,19 @@ export function LobbyPage() {
           </div>
         </section>
 
-        <button
-          type="button"
-          className="lobby-start"
-          onClick={() => {
-            const gameState = lobbyToGameState(lobby)
-            saveActiveGame(gameState)
-            navigate('/game', { state: gameState })
-          }}
-        >
-          <Play size={18} strokeWidth={2} />
-          Start Game
-        </button>
+        {isHost ? (
+          <button
+            type="button"
+            className="lobby-start"
+            disabled={starting || Boolean(onlineLobby && !room)}
+            onClick={() => void handleStartGame()}
+          >
+            <Play size={18} strokeWidth={2} />
+            {starting ? 'Starting…' : 'Start Game'}
+          </button>
+        ) : (
+          <p className="lobby-waiting">Waiting for the host to start the game…</p>
+        )}
       </div>
     </main>
   )

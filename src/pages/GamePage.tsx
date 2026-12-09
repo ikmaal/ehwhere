@@ -9,7 +9,7 @@ import type { SingaporeLocation } from '../data/singaporeLocations'
 import { distanceMeters, formatDistance, scoreFromDistance } from '../utils/geo'
 import {
   loadActiveGame,
-  pickRoundLocations,
+  resolveRoundLocations,
   saveActiveGame,
   type GameNavigationState,
 } from '../utils/game'
@@ -37,10 +37,7 @@ export function GamePage() {
   const navigate = useNavigate()
   const config = useGameConfig()
 
-  const roundLocations = useMemo(
-    () => (config ? pickRoundLocations(config.rounds) : []),
-    [config],
-  )
+  const roundLocations = useMemo(() => (config ? resolveRoundLocations(config) : []), [config])
 
   const [roundIndex, setRoundIndex] = useState(0)
   const [totalScore, setTotalScore] = useState(0)
