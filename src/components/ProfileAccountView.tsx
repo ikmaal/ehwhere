@@ -74,18 +74,18 @@ export function ProfileAccountView() {
         ) : null}
 
         <ProfileGameHistory user={user} />
-
-        <button
-          type="button"
-          className="profile-sign-out"
-          onClick={() => {
-            void signOut().then(() => navigate('/', { replace: true }))
-          }}
-        >
-          <LogOut size={18} strokeWidth={2} />
-          Sign Out
-        </button>
       </section>
+
+      <button
+        type="button"
+        className="profile-sign-out"
+        onClick={() => {
+          void signOut().then(() => navigate('/', { replace: true }))
+        }}
+      >
+        <LogOut size={18} strokeWidth={2} />
+        Sign Out
+      </button>
 
       {editing ? (
         <ProfileEditModal

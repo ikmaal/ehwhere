@@ -92,6 +92,7 @@ export async function fetchLobbyRoom(code: string): Promise<LobbyRoom | null> {
 
 export type JoinableLobby = LobbyNavigationState & {
   hostId: string
+  hostDisplayName: string
   playerCount: number
   maxPlayers: number
   createdAt: string
@@ -119,7 +120,7 @@ export async function fetchJoinableLobbies(limit = 40): Promise<JoinableLobby[]>
   const codes = rows.map((row) => row.code as string)
   const { data: memberRows } = await supabase
     .from('lobby_members')
-    .select('lobby_code, user_id')
+    .select('lobby_code, user_id, display_name')
     .in('lobby_code', codes)
 
   const countByCode = new Map<string, number>()
@@ -137,9 +138,17 @@ export async function fetchJoinableLobbies(limit = 40): Promise<JoinableLobby[]>
       const code = row.code as string
       const hostId = row.host_id as string
       const playerCount = countByCode.get(code) ?? 0
+      const hostMember = (memberRows ?? []).find(
+        (member) => member.lobby_code === code && member.user_id === hostId,
+      )
+      const hostDisplayName =
+        typeof hostMember?.display_name === 'string'
+          ? hostMember.display_name.trim() || 'Host'
+          : 'Host'
       return {
         code,
         hostId,
+        hostDisplayName,
         gameMode: row.game_mode as string,
         rounds: row.rounds as number,
         timeMinutes: row.time_minutes as number,

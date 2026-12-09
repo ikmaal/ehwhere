@@ -237,6 +237,9 @@ export function JoinLobbyPage() {
                           {lobby.gameMode} · {formatRoundsLabel(lobby.rounds)} ·{' '}
                           {formatTimePerRound(lobby.timeMinutes)}
                         </span>
+                        <span className="join-lobby-card__host">
+                          Host: {lobby.hostDisplayName}
+                        </span>
                       </span>
                       <span className="join-lobby-card__aside">
                         <span className="join-lobby-card__players">

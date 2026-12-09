@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
-  Copy,
   Plus,
   Settings,
   MapPin,
@@ -54,7 +53,6 @@ export function LobbyPage() {
   const navigate = useNavigate()
   const { user, loading: authLoading, ensureLobbySession } = useAuth()
   const lobby = useLobbyState()
-  const [copied, setCopied] = useState(false)
   const [room, setRoom] = useState<LobbyRoom | null>(null)
   const [members, setMembers] = useState<LobbyMember[]>([])
   const [lobbyError, setLobbyError] = useState<string | null>(null)
@@ -138,14 +136,6 @@ export function LobbyPage() {
     return <Navigate to="/home" replace state={{ joinLobby: true }} />
   }
 
-  if (isSupabaseConfigured && (!guestSessionReady || authLoading)) {
-    return (
-      <main className="screen screen--lobby screen--with-nav">
-        <p className="profile-loading-text">Loading lobby…</p>
-      </main>
-    )
-  }
-
   const { code, gameMode, rounds, timeMinutes } = room ?? lobby
   const isHost = onlineLobby ? user?.id === room?.hostId : true
 
@@ -163,16 +153,6 @@ export function LobbyPage() {
   const roster = onlineLobby ? (members.length > 0 ? members : fallbackPlayers) : fallbackPlayers
   const playerCount = roster.length
   const emptySlots = Math.max(0, MAX_PLAYERS - playerCount)
-
-  const copyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setCopied(false)
-    }
-  }
 
   async function handleStartGame() {
     if (!lobby || !isHost || starting) return
@@ -230,14 +210,7 @@ export function LobbyPage() {
           decoding="async"
         />
 
-        <button
-          type="button"
-          className="lobby-room-icon-btn"
-          onClick={() => void copyCode()}
-          aria-label="Copy lobby code"
-        >
-          <Copy size={18} strokeWidth={2} />
-        </button>
+        <span className="lobby-room-header__spacer" aria-hidden />
       </header>
 
       <div className="lobby-room-body">
@@ -246,17 +219,9 @@ export function LobbyPage() {
 
         <div className="lobby-code-wrap">
           <p className="lobby-code-label">Lobby code</p>
-          <button
-            type="button"
-            className="lobby-code-card"
-            onClick={() => void copyCode()}
-          >
+          <div className="lobby-code-card">
             <span className="lobby-code-text">{code}</span>
-            <Copy size={18} strokeWidth={2} aria-hidden />
-          </button>
-          <span className="lobby-code-hint" aria-live="polite">
-            {copied ? 'Copied to clipboard' : 'Tap to copy for friends'}
-          </span>
+          </div>
         </div>
 
         <div className="lobby-players-panel">
@@ -329,15 +294,18 @@ export function LobbyPage() {
           <button
             type="button"
             className="lobby-start"
-            disabled={starting || Boolean(onlineLobby && !room)}
+            disabled={
+              starting ||
+              authLoading ||
+              (isSupabaseConfigured && !guestSessionReady) ||
+              Boolean(onlineLobby && !room)
+            }
             onClick={() => void handleStartGame()}
           >
             <Play size={18} strokeWidth={2} />
             {starting ? 'Starting…' : 'Start Game'}
           </button>
-        ) : (
-          <p className="lobby-waiting">Waiting for the host to start the game…</p>
-        )}
+        ) : null}
       </div>
     </main>
   )
