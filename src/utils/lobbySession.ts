@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
+import { recoverAuthSession } from './authSession'
 
 const GUEST_NAME_KEY = 'ehwhere.guestDisplayName'
 
@@ -31,11 +32,8 @@ export async function ensureLobbySession(): Promise<{ user: User | null; error: 
   }
 
   const supabase = getSupabase()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-
-  let activeUser = session?.user ?? null
+  const restored = await recoverAuthSession(supabase)
+  let activeUser = restored?.user ?? null
 
   if (!activeUser) {
     const { error: anonError } = await supabase.auth.signInAnonymously()

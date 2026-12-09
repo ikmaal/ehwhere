@@ -1,5 +1,9 @@
 import type { User } from '@supabase/supabase-js'
 
+export function isRegisteredUser(user: User | null | undefined): boolean {
+  return Boolean(user && user.is_anonymous !== true)
+}
+
 export function getDisplayName(user: User): string {
   const meta = user.user_metadata as { display_name?: string; full_name?: string } | undefined
   const fromMeta = meta?.display_name?.trim() || meta?.full_name?.trim()

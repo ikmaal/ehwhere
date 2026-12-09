@@ -6,7 +6,8 @@ export type LobbyNavigationState = {
 }
 
 const LOBBY_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const ACTIVE_LOBBY_KEY = 'ehwhere.activeLobby'
+const ACTIVE_LOBBY_SESSION_KEY = 'ehwhere.activeLobby'
+const ACTIVE_LOBBY_LOCAL_KEY = 'ehwhere.activeLobby.persist'
 const LOBBY_REGISTRY_KEY = 'ehwhere.lobbyRegistry'
 const LOBBY_CODE_PATTERN = /^EHW[A-Z2-9]{3}$/
 
@@ -50,10 +51,29 @@ export function saveActiveLobby(lobby: LobbyNavigationState) {
     code: normalizeLobbyCode(lobby.code),
   }
   registerLobby(normalized)
+  const payload = JSON.stringify(normalized)
   try {
-    sessionStorage.setItem(ACTIVE_LOBBY_KEY, JSON.stringify(normalized))
+    sessionStorage.setItem(ACTIVE_LOBBY_SESSION_KEY, payload)
   } catch {
-    // ignore storage errors (private mode, etc.)
+    // ignore
+  }
+  try {
+    localStorage.setItem(ACTIVE_LOBBY_LOCAL_KEY, payload)
+  } catch {
+    // ignore
+  }
+}
+
+export function clearActiveLobby() {
+  try {
+    sessionStorage.removeItem(ACTIVE_LOBBY_SESSION_KEY)
+  } catch {
+    // ignore
+  }
+  try {
+    localStorage.removeItem(ACTIVE_LOBBY_LOCAL_KEY)
+  } catch {
+    // ignore
   }
 }
 
@@ -87,13 +107,26 @@ export function findLobbyByCode(raw: string): LobbyNavigationState | null {
   return loadLobbyRegistry()[code] ?? null
 }
 
-export function loadActiveLobby(): LobbyNavigationState | null {
+function parseActiveLobby(raw: string | null): LobbyNavigationState | null {
+  if (!raw) return null
   try {
-    const raw = sessionStorage.getItem(ACTIVE_LOBBY_KEY)
-    if (!raw) return null
     const parsed = JSON.parse(raw) as LobbyNavigationState
     if (!parsed?.code) return null
-    return parsed
+    return {
+      ...parsed,
+      code: normalizeLobbyCode(parsed.code),
+    }
+  } catch {
+    return null
+  }
+}
+
+export function loadActiveLobby(): LobbyNavigationState | null {
+  try {
+  return (
+      parseActiveLobby(sessionStorage.getItem(ACTIVE_LOBBY_SESSION_KEY)) ??
+      parseActiveLobby(localStorage.getItem(ACTIVE_LOBBY_LOCAL_KEY))
+    )
   } catch {
     return null
   }

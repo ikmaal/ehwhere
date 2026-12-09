@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import {
   formatTimePerRound,
+  clearActiveLobby,
   loadActiveLobby,
   saveActiveLobby,
   type LobbyNavigationState,
@@ -45,7 +46,7 @@ function useLobbyState(): LobbyNavigationState | null {
       return fromNav
     }
     return loadActiveLobby()
-  }, [location.state])
+  }, [location.pathname, location.state])
 }
 
 export function LobbyPage() {
@@ -204,7 +205,10 @@ export function LobbyPage() {
         <button
           type="button"
           className="lobby-room-icon-btn"
-          onClick={() => navigate('/')}
+          onClick={() => {
+            clearActiveLobby()
+            navigate('/')
+          }}
           aria-label="Back"
         >
           <ArrowLeft size={20} strokeWidth={2} />

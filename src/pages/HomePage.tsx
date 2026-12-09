@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Users, Link2, ChevronRight } from 'lucide-react'
 import { JoinLobbyModal } from '../components/JoinLobbyModal'
-import { formatLobbyCodeInput } from '../utils/lobby'
+import { formatLobbyCodeInput, loadActiveLobby } from '../utils/lobby'
 
 const homeHeroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 
@@ -17,6 +17,9 @@ export function HomePage() {
   const [joinOpen, setJoinOpen] = useState(false)
   const [joinInitialCode, setJoinInitialCode] = useState('')
 
+  const state = location.state as HomeLocationState | null
+  const activeLobby = state?.joinLobby ? null : loadActiveLobby()
+
   useEffect(() => {
     const state = location.state as HomeLocationState | null
     if (!state?.joinLobby) return
@@ -25,6 +28,10 @@ export function HomePage() {
     setJoinInitialCode(state.joinCode ? formatLobbyCodeInput(state.joinCode) : '')
     navigate('.', { replace: true, state: null })
   }, [location.state, navigate])
+
+  if (activeLobby) {
+    return <Navigate to="/lobby" replace state={activeLobby} />
+  }
 
   function openJoinModal(code = '') {
     setJoinInitialCode(code)

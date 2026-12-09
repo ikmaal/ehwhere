@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
+import { recoverAuthSession, refreshSessionOnAppVisible } from '../utils/authSession'
 import { ensureLobbySession as ensureLobbySessionUtil } from '../utils/lobbySession'
 
 type AuthContextValue = {
@@ -42,22 +43,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const supabase = getSupabase()
     let active = true
 
-    supabase.auth.getSession().then(({ data }) => {
+    void recoverAuthSession(supabase).then((restored) => {
       if (!active) return
-      setSession(data.session)
+      setSession(restored)
       setLoading(false)
     })
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return
       setSession(nextSession)
       setLoading(false)
     })
 
+    const onWindowFocus = () => refreshSessionOnAppVisible(supabase)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshSessionOnAppVisible(supabase)
+      }
+    }
+    window.addEventListener('focus', onWindowFocus)
+    document.addEventListener('visibilitychange', onVisible)
+
     return () => {
       active = false
       subscription.unsubscribe()
+      window.removeEventListener('focus', onWindowFocus)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [])
 
