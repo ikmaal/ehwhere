@@ -53,6 +53,8 @@ For **synced round timers when players rejoin**, run [`supabase/lobby-round-time
 
 For **blocking rematch until everyone returns to the lobby**, run [`supabase/lobby-member-in-lobby.sql`](./supabase/lobby-member-in-lobby.sql) once in the SQL Editor.
 
+For **host handoff when leaving a waiting lobby** (and rejoin from the join list), run [`supabase/lobby-host-transfer.sql`](./supabase/lobby-host-transfer.sql) once in the SQL Editor.
+
 **Multiplayer lobbies** use a lightweight **guest session** (Supabase anonymous auth) when someone is not signed in — no email or password needed for create/join. Optional: sign in on Profile for a display name and avatar that show in the lobby.
 
 In Supabase **Authentication → Providers**, enable **Anonymous sign-ins**.

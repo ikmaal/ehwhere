@@ -23,6 +23,7 @@ import { getAvatarUrl, getDisplayName, isGuestUser } from '../utils/auth'
 import { updateGuestDisplayName } from '../utils/lobbySession'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
+  activeLobbyMembers,
   fetchLobbyMembers,
   fetchLobbyRoom,
   lobbyRoomToNavigation,
@@ -255,8 +256,14 @@ export function LobbyPage() {
       ]
     : []
 
-  const roster = onlineLobby ? (members.length > 0 ? members : fallbackPlayers) : fallbackPlayers
-  const playersStillInGame = roster.filter((member) => !member.inLobby)
+  const roster = onlineLobby
+    ? members.length > 0
+      ? activeLobbyMembers(members)
+      : fallbackPlayers
+    : fallbackPlayers
+  const playersStillInGame = onlineLobby
+    ? members.filter((member) => !member.inLobby)
+    : roster.filter((member) => !member.inLobby)
 
   const myRosterEntry = user ? roster.find((member) => member.userId === user.id) : undefined
   const waitingRejoinRound =
@@ -421,7 +428,7 @@ export function LobbyPage() {
                     useIconFallback={!player.avatarUrl}
                     iconSize={24}
                   />
-                  {player.isHost ? (
+                  {room && player.userId === room.hostId ? (
                     <span className="lobby-player__badge">Host</span>
                   ) : null}
                 </div>

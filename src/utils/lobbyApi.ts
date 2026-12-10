@@ -90,8 +90,13 @@ function rowToMember(row: LobbyMemberRow): LobbyMember {
   }
 }
 
+export function activeLobbyMembers(members: readonly LobbyMember[]): LobbyMember[] {
+  return members.filter((member) => member.inLobby)
+}
+
 export function allLobbyMembersInLobby(members: readonly Pick<LobbyMember, 'inLobby'>[]): boolean {
-  return members.length > 0 && members.every((member) => member.inLobby)
+  const active = members.filter((member) => member.inLobby)
+  return active.length > 0 && active.every((member) => member.inLobby)
 }
 
 export async function setLobbyMemberInLobby(
@@ -146,10 +151,54 @@ export type JoinableLobby = LobbyNavigationState & {
 /** Lobbies older than this are hidden from the public join list. */
 const JOINABLE_LOBBY_MAX_AGE_MS = 3 * 60 * 60 * 1000
 
+function lobbyRowToJoinable(
+  row: {
+    code: string
+    host_id: string
+    game_mode: string
+    rounds: number
+    time_minutes: number
+    created_at: string
+  },
+  memberRows: { lobby_code: string; user_id: string; display_name: string; in_lobby: boolean }[],
+): JoinableLobby {
+  const code = row.code
+  const hostId = row.host_id
+  const lobbyMembers = memberRows.filter((member) => member.lobby_code === code)
+  const playerCount = lobbyMembers.filter((member) => member.in_lobby !== false).length
+  const hostMember = lobbyMembers.find((member) => member.user_id === hostId)
+  const hostDisplayName =
+    typeof hostMember?.display_name === 'string'
+      ? hostMember.display_name.trim() || 'Host'
+      : 'Host'
+  return {
+    code,
+    hostId,
+    hostDisplayName,
+    gameMode: row.game_mode,
+    rounds: row.rounds,
+    timeMinutes: row.time_minutes,
+    playerCount,
+    maxPlayers: 5,
+    createdAt: row.created_at,
+  }
+}
+
+function isJoinableLobby(
+  lobby: JoinableLobby,
+  hostIsMember: boolean,
+  rejoinForUser: boolean,
+): boolean {
+  if (!hostIsMember) return false
+  if (rejoinForUser) return true
+  return lobby.playerCount >= 1 && lobby.playerCount < lobby.maxPlayers
+}
+
 export async function fetchJoinableLobbies(limit = 40): Promise<JoinableLobby[]> {
   if (!isSupabaseConfigured) return []
 
   const supabase = getSupabase()
+  const sessionUser = await getSessionUser()
   const minCreated = new Date(Date.now() - JOINABLE_LOBBY_MAX_AGE_MS).toISOString()
   const { data: rows, error } = await supabase
     .from('lobbies')
@@ -160,52 +209,99 @@ export async function fetchJoinableLobbies(limit = 40): Promise<JoinableLobby[]>
     .order('created_at', { ascending: false })
     .limit(limit)
 
-  if (error || !rows?.length) return []
+  const listedCodes = new Set((rows ?? []).map((row) => row.code as string))
+  let memberRows: {
+    lobby_code: string
+    user_id: string
+    display_name: string
+    in_lobby: boolean
+  }[] = []
 
-  const codes = rows.map((row) => row.code as string)
-  const { data: memberRows } = await supabase
-    .from('lobby_members')
-    .select('lobby_code, user_id, display_name')
-    .in('lobby_code', codes)
-
-  const countByCode = new Map<string, number>()
-  const membersByCode = new Map<string, Set<string>>()
-  for (const row of memberRows ?? []) {
-    const lobbyCode = row.lobby_code as string
-    const userId = row.user_id as string
-    countByCode.set(lobbyCode, (countByCode.get(lobbyCode) ?? 0) + 1)
-    if (!membersByCode.has(lobbyCode)) membersByCode.set(lobbyCode, new Set())
-    membersByCode.get(lobbyCode)!.add(userId)
+  if (rows?.length) {
+    const codes = rows.map((row) => row.code as string)
+    const { data } = await supabase
+      .from('lobby_members')
+      .select('lobby_code, user_id, display_name, in_lobby')
+      .in('lobby_code', codes)
+    memberRows = (data ?? []) as typeof memberRows
   }
 
-  return rows
-    .map((row) => {
-      const code = row.code as string
-      const hostId = row.host_id as string
-      const playerCount = countByCode.get(code) ?? 0
-      const hostMember = (memberRows ?? []).find(
-        (member) => member.lobby_code === code && member.user_id === hostId,
+  const membersByCode = new Map<string, Set<string>>()
+  for (const row of memberRows) {
+    if (!membersByCode.has(row.lobby_code)) membersByCode.set(row.lobby_code, new Set())
+    membersByCode.get(row.lobby_code)!.add(row.user_id)
+  }
+
+  const lobbies: JoinableLobby[] = []
+  const seenCodes = new Set<string>()
+
+  for (const row of rows ?? []) {
+    const lobby = lobbyRowToJoinable(row as LobbyRow & { created_at: string }, memberRows)
+    const rejoin =
+      Boolean(sessionUser?.id) &&
+      memberRows.some(
+        (member) =>
+          member.lobby_code === lobby.code &&
+          member.user_id === sessionUser!.id &&
+          member.in_lobby === false,
       )
-      const hostDisplayName =
-        typeof hostMember?.display_name === 'string'
-          ? hostMember.display_name.trim() || 'Host'
-          : 'Host'
-      return {
-        code,
-        hostId,
-        hostDisplayName,
-        gameMode: row.game_mode as string,
-        rounds: row.rounds as number,
-        timeMinutes: row.time_minutes as number,
-        playerCount,
-        maxPlayers: 5,
-        createdAt: row.created_at as string,
+    if (
+      isJoinableLobby(lobby, membersByCode.get(lobby.code)?.has(lobby.hostId) ?? false, rejoin)
+    ) {
+      lobbies.push(lobby)
+      seenCodes.add(lobby.code)
+    }
+  }
+
+  if (sessionUser?.id) {
+    const { data: inactiveRows } = await supabase
+      .from('lobby_members')
+      .select('lobby_code')
+      .eq('user_id', sessionUser.id)
+      .eq('in_lobby', false)
+
+    const extraCodes = (inactiveRows ?? [])
+      .map((row) => row.lobby_code as string)
+      .filter((code) => !seenCodes.has(code) && !listedCodes.has(code))
+
+    if (extraCodes.length > 0) {
+      const { data: extraLobbyRows } = await supabase
+        .from('lobbies')
+        .select('code, host_id, game_mode, rounds, time_minutes, created_at')
+        .in('code', extraCodes)
+        .eq('status', 'waiting')
+        .is('started_at', null)
+        .gte('created_at', minCreated)
+
+      if (extraLobbyRows?.length) {
+        const { data: extraMemberRows } = await supabase
+          .from('lobby_members')
+          .select('lobby_code, user_id, display_name, in_lobby')
+          .in('lobby_code', extraLobbyRows.map((row) => row.code as string))
+
+        const mergedMembers = (extraMemberRows ?? []) as typeof memberRows
+        for (const member of mergedMembers) {
+          if (!membersByCode.has(member.lobby_code)) membersByCode.set(member.lobby_code, new Set())
+          membersByCode.get(member.lobby_code)!.add(member.user_id)
+        }
+
+        for (const row of extraLobbyRows) {
+          const lobby = lobbyRowToJoinable(
+            row as LobbyRow & { created_at: string },
+            mergedMembers,
+          )
+          if (isJoinableLobby(lobby, membersByCode.get(lobby.code)?.has(lobby.hostId) ?? false, true)) {
+            lobbies.push(lobby)
+          }
+        }
       }
-    })
-    .filter((lobby) => {
-      if (lobby.playerCount < 1 || lobby.playerCount >= lobby.maxPlayers) return false
-      return membersByCode.get(lobby.code)?.has(lobby.hostId) ?? false
-    })
+    }
+  }
+
+  if (error && lobbies.length === 0) return []
+  return lobbies.sort(
+    (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
+  )
 }
 
 /** Steps out until the next round while a match is in progress (stays on the roster). */
@@ -289,6 +385,17 @@ export async function leaveOnlineLobby(code: string, userId: string): Promise<st
   }
 
   const supabase = getSupabase()
+  if (room.status === 'waiting') {
+    const { error } = await supabase.rpc('leave_waiting_lobby', { p_code: normalized })
+    if (error) {
+      if (error.message.toLowerCase().includes('leave_waiting_lobby')) {
+        return 'Leaving the lobby requires a one-time Supabase update. Run supabase/lobby-host-transfer.sql in the SQL Editor.'
+      }
+      return error.message
+    }
+    return null
+  }
+
   const { error: memberError } = await supabase
     .from('lobby_members')
     .delete()
@@ -298,10 +405,7 @@ export async function leaveOnlineLobby(code: string, userId: string): Promise<st
   if (memberError) return memberError.message
 
   const remaining = await fetchLobbyMembers(normalized)
-  const shouldDeleteLobby =
-    remaining.length === 0 || (room.status === 'waiting' && room.hostId === userId)
-
-  if (shouldDeleteLobby) {
+  if (remaining.length === 0) {
     const { error: lobbyError } = await supabase.from('lobbies').delete().eq('code', normalized)
     if (lobbyError?.message?.toLowerCase().includes('row-level security')) {
       return null
@@ -426,12 +530,27 @@ export async function joinOnlineLobby(
     return { lobby: room, error: null }
   }
 
-  if (!alreadyJoined && members.length >= 5) {
+  const playersInLobby = activeLobbyMembers(members).length
+
+  if (!alreadyJoined && playersInLobby >= 5) {
     return { lobby: null, error: 'This lobby is full.' }
   }
 
-  if (!alreadyJoined) {
-    const supabase = getSupabase()
+  const supabase = getSupabase()
+
+  if (alreadyJoined) {
+    const me = members.find((member) => member.userId === user.id)
+    if (room.status === 'waiting' && me && !me.inLobby) {
+      const { error } = await supabase
+        .from('lobby_members')
+        .update({ in_lobby: true })
+        .eq('lobby_code', code)
+        .eq('user_id', user.id)
+      if (error) {
+        return { lobby: null, error: error.message }
+      }
+    }
+  } else {
     const { error } = await supabase.from('lobby_members').insert({
       lobby_code: code,
       ...memberPayload(user),
@@ -467,11 +586,25 @@ export async function startOnlineGame(
   }
 
   const members = await fetchLobbyMembers(normalized)
-  if (!allLobbyMembersInLobby(members)) {
-    const waiting = members.filter((member) => !member.inLobby).length
-    return waiting === 1
-      ? '1 player is still in the last game. Everyone must return to the lobby first.'
-      : `${waiting} players are still in the last game. Everyone must return to the lobby first.`
+
+  if (canStartFresh) {
+    if (activeLobbyMembers(members).length < 1) {
+      return 'Need at least one player in the lobby.'
+    }
+  } else {
+    const { data: guessRows } = await supabase
+      .from('lobby_round_guesses')
+      .select('user_id')
+      .eq('lobby_code', normalized)
+    const playedUserIds = new Set((guessRows ?? []).map((row) => row.user_id as string))
+    const notReturned = members.filter(
+      (member) => !member.inLobby && playedUserIds.has(member.userId),
+    )
+    if (notReturned.length > 0) {
+      return notReturned.length === 1
+        ? '1 player is still in the last game. Everyone must return to the lobby first.'
+        : `${notReturned.length} players are still in the last game. Everyone must return to the lobby first.`
+    }
   }
 
   const { error: clearError } = await supabase
