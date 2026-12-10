@@ -24,8 +24,10 @@ import {
   mergeLeaderboardWithRoster,
   mergeRoundReveal,
   rosterUserIds,
+  secondsRemainingInRound,
   subscribeLobbyGame,
   submitRoundGuess,
+  type LobbyGameSync,
   type PlayerRoundGuess,
   type PlayerTotalScore,
 } from '../utils/gameApi'
@@ -132,7 +134,7 @@ export function GamePage() {
   const isHost = !isMultiplayer || (user?.id != null && user.id === hostId)
 
   const resetForRound = useCallback(
-    (nextRoundIndex: number) => {
+    (nextRoundIndex: number, sync?: LobbyGameSync) => {
       historyRecordedRef.current = false
       roundEndingRef.current = false
       setRoundIndex(nextRoundIndex)
@@ -140,10 +142,18 @@ export function GamePage() {
       setGuessModalOpen(false)
       setRoundResult(null)
       setRoundGuesses([])
-      setTimeLeft((config?.timeMinutes ?? 3) * 60)
+      const timeMinutes = sync?.timeMinutes ?? config?.timeMinutes ?? 3
+      const remaining =
+        isMultiplayer && sync
+          ? secondsRemainingInRound(sync.currentRoundStartedAt, timeMinutes, {
+              currentRound: nextRoundIndex,
+              gameStartedAt: sync.gameStartedAt,
+            })
+          : timeMinutes * 60
+      setTimeLeft(remaining)
       setPhase('playing')
     },
-    [config?.timeMinutes],
+    [config?.timeMinutes, isMultiplayer],
   )
 
   useEffect(() => {
@@ -212,7 +222,12 @@ export function GamePage() {
       setRoundResult(null)
       setGuess(null)
       setPhase('playing')
-      setTimeLeft((config?.timeMinutes ?? 3) * 60)
+      setTimeLeft(
+        secondsRemainingInRound(sync.currentRoundStartedAt, sync.timeMinutes, {
+          currentRound: activeRound,
+          gameStartedAt: sync.gameStartedAt,
+        }),
+      )
     })()
 
     return () => {
@@ -236,7 +251,7 @@ export function GamePage() {
         return
       }
       if (sync.currentRound !== roundIndexRef.current) {
-        resetForRound(sync.currentRound)
+        resetForRound(sync.currentRound, sync)
       }
     })
   }, [config?.code, isMultiplayer, resetForRound])
@@ -331,12 +346,12 @@ export function GamePage() {
   )
 
   useEffect(() => {
-    if (phase !== 'playing' || !config) return
+    if (phase !== 'playing' || !config || isMultiplayer) return
     roundEndingRef.current = false
     setGuess(null)
     setGuessModalOpen(false)
     setTimeLeft(config.timeMinutes * 60)
-  }, [roundIndex, phase, config])
+  }, [roundIndex, phase, config, isMultiplayer])
 
   useEffect(() => {
     if (phase !== 'playing') return
@@ -464,7 +479,8 @@ export function GamePage() {
         setPhase('finished')
         return
       }
-      resetForRound(nextRound)
+      const sync = await fetchLobbyGameSync(lobbyCode)
+      resetForRound(nextRound, sync ?? undefined)
       return
     }
 

@@ -25,6 +25,8 @@ export type LobbyRoom = LobbyNavigationState & {
   locationIds: string[] | null
   currentRound: number
   gamePhase: 'playing' | 'finished'
+  currentRoundStartedAt: string | null
+  gameStartedAt: string | null
 }
 
 type LobbyRow = {
@@ -37,6 +39,8 @@ type LobbyRow = {
   location_ids: string[] | null
   current_round: number
   game_phase: 'playing' | 'finished'
+  current_round_started_at: string | null
+  started_at: string | null
 }
 
 type LobbyMemberRow = {
@@ -66,6 +70,8 @@ function rowToRoom(row: LobbyRow): LobbyRoom {
     locationIds: row.location_ids,
     currentRound: row.current_round ?? 0,
     gamePhase: row.game_phase ?? 'playing',
+    currentRoundStartedAt: row.current_round_started_at ?? null,
+    gameStartedAt: row.started_at ?? null,
   }
 }
 
@@ -94,7 +100,7 @@ export async function fetchLobbyRoom(code: string): Promise<LobbyRoom | null> {
   const { data, error } = await supabase
     .from('lobbies')
     .select(
-      'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase',
+      'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase, current_round_started_at, started_at',
     )
     .eq('code', normalized)
     .maybeSingle()
@@ -341,7 +347,7 @@ export async function createOnlineLobby(
         status: 'waiting',
       })
       .select(
-      'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase',
+      'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase, current_round_started_at, started_at',
     )
       .single()
 
@@ -454,6 +460,7 @@ export async function startOnlineGame(
       started_at: new Date().toISOString(),
       current_round: 0,
       game_phase: 'playing',
+      current_round_started_at: new Date().toISOString(),
     })
     .eq('code', normalized)
     .eq('host_id', hostUserId)

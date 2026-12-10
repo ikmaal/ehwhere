@@ -264,9 +264,13 @@ export function LobbyPage() {
           locationIds: null,
           currentRound: 0,
           gamePhase: 'playing' as const,
+          currentRoundStartedAt: new Date().toISOString(),
+          gameStartedAt: new Date().toISOString(),
         }),
         status: 'playing',
         locationIds,
+        currentRoundStartedAt: room?.currentRoundStartedAt ?? new Date().toISOString(),
+        gameStartedAt: room?.gameStartedAt ?? new Date().toISOString(),
       },
       roster,
     )

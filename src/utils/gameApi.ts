@@ -29,6 +29,29 @@ export type LobbyGameSync = {
   currentRound: number
   gamePhase: 'playing' | 'finished'
   hostId: string
+  timeMinutes: number
+  currentRoundStartedAt: string | null
+  /** Game start time; fallback for round 0 if current_round_started_at is missing. */
+  gameStartedAt: string | null
+}
+
+export function secondsRemainingInRound(
+  roundStartedAt: string | null,
+  timeMinutes: number,
+  options?: { currentRound?: number; gameStartedAt?: string | null },
+): number {
+  const durationSec = Math.max(1, timeMinutes) * 60
+  let iso = roundStartedAt
+  if (!iso && options?.currentRound === 0 && options.gameStartedAt) {
+    iso = options.gameStartedAt
+  }
+  if (!iso) return durationSec
+
+  const startedMs = Date.parse(iso)
+  if (!Number.isFinite(startedMs)) return durationSec
+
+  const elapsedSec = Math.floor((Date.now() - startedMs) / 1000)
+  return Math.max(0, durationSec - elapsedSec)
 }
 
 const GAME_POLL_MS = 2500
@@ -40,6 +63,9 @@ export async function fetchLobbyGameSync(code: string): Promise<LobbyGameSync | 
     currentRound: room.currentRound,
     gamePhase: room.gamePhase,
     hostId: room.hostId,
+    timeMinutes: room.timeMinutes,
+    currentRoundStartedAt: room.currentRoundStartedAt,
+    gameStartedAt: room.gameStartedAt,
   }
 }
 
@@ -159,11 +185,13 @@ export async function advanceLobbyRound(
   const finished = nextRound >= totalRounds
   const supabase = getSupabase()
   const lobbyCode = normalizeLobbyCode(code)
+  const roundStartedAt = new Date().toISOString()
   const { data, error } = await supabase
     .from('lobbies')
     .update({
       current_round: finished ? totalRounds - 1 : nextRound,
       game_phase: finished ? 'finished' : 'playing',
+      ...(finished ? {} : { current_round_started_at: roundStartedAt }),
     })
     .eq('code', lobbyCode)
     .eq('host_id', hostUserId)
