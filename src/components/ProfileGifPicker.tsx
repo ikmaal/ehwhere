@@ -52,8 +52,9 @@ export function ProfileGifPicker({ selectedUrl, onSelect, disabled = false }: Pr
   if (!configured) {
     return (
       <p className="profile-gif-picker__setup">
-        Add <code>VITE_GIPHY_API_KEY</code> to <code>.env.local</code> to pick a GIF avatar. Create a
-        free beta key at{' '}
+        GIF search is not enabled in this build. Locally, set <code>VITE_GIPHY_API_KEY</code> in{' '}
+        <code>.env.local</code> and restart <code>npm run dev</code>. On GitHub Pages, add a repository
+        secret named <code>VITE_GIPHY_API_KEY</code> and redeploy. Get a free beta key from{' '}
         <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noreferrer">
           GIPHY Developers
         </a>

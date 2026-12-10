@@ -66,7 +66,7 @@ The **anon** key is safe in the frontend; do not put the **service_role** key in
 
 ### GitHub Pages
 
-Add repository secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` so the deploy workflow can build with Supabase enabled.
+Add repository secrets so the deploy workflow can bake them into the static build: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and (optional) `VITE_GOOGLE_MAPS_API_KEY`, `VITE_CARTO_API_KEY`, `VITE_GIPHY_API_KEY` for GIF profile avatars.
 
 ## Singapore GeoGuessr game
 
