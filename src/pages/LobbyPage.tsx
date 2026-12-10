@@ -40,7 +40,7 @@ import { createLobbyChatConnection } from '../utils/lobbyChat'
 
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const MAX_PLAYERS = 5
-const LOBBY_CHAT_BUBBLE_MS = 6000
+const LOBBY_CHAT_BUBBLE_MS = 5000
 const LOBBY_CHAT_MAX_LENGTH = 80
 
 function useLobbyState(): LobbyNavigationState | null {
@@ -72,7 +72,9 @@ export function LobbyPage() {
   const membersRef = useRef<LobbyMember[]>([])
   const roomRef = useRef<LobbyRoom | null>(null)
   const [chatDraft, setChatDraft] = useState('')
-  const [chatBubbles, setChatBubbles] = useState<Record<string, string>>({})
+  const [chatBubbles, setChatBubbles] = useState<
+    Record<string, { text: string; seq: number }>
+  >({})
   const chatBubbleTimersRef = useRef<Map<string, number>>(new Map())
   const chatConnectionRef = useRef<ReturnType<typeof createLobbyChatConnection> | null>(null)
 
@@ -80,14 +82,17 @@ export function LobbyPage() {
     const trimmed = text.trim().slice(0, LOBBY_CHAT_MAX_LENGTH)
     if (!trimmed) return
 
-    setChatBubbles((previous) => ({ ...previous, [userId]: trimmed }))
+    setChatBubbles((previous) => ({
+      ...previous,
+      [userId]: { text: trimmed, seq: (previous[userId]?.seq ?? 0) + 1 },
+    }))
 
     const existing = chatBubbleTimersRef.current.get(userId)
     if (existing) window.clearTimeout(existing)
 
     const timer = window.setTimeout(() => {
       setChatBubbles((previous) => {
-        if (previous[userId] !== trimmed) return previous
+        if (previous[userId]?.text !== trimmed) return previous
         const next = { ...previous }
         delete next[userId]
         return next
@@ -454,8 +459,12 @@ export function LobbyPage() {
               <li key={player.userId} className="lobby-player">
                 <div className="lobby-player__avatar-wrap">
                   {chatBubbles[player.userId] ? (
-                    <span className="lobby-player__bubble" role="status">
-                      {chatBubbles[player.userId]}
+                    <span
+                      key={chatBubbles[player.userId].seq}
+                      className="lobby-player__bubble"
+                      role="status"
+                    >
+                      {chatBubbles[player.userId].text}
                     </span>
                   ) : null}
                   <UserAvatar
@@ -545,6 +554,13 @@ export function LobbyPage() {
             aria-label="Lobby chat message"
             disabled={!user}
           />
+          <button
+            type="submit"
+            className="lobby-chat__send"
+            disabled={!user || !chatDraft.trim()}
+          >
+            Enter
+          </button>
         </form>
 
         {isHost ? (
