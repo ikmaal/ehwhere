@@ -5,8 +5,6 @@ import { ProfileEditModal } from './ProfileEditModal'
 import { UserAvatar } from './UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl, getDisplayName, isGuestUser } from '../utils/auth'
-import { ProfileGameHistory } from './ProfileGameHistory'
-
 const heroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 
 export function ProfileAccountView() {
@@ -72,8 +70,6 @@ export function ProfileAccountView() {
             <Link to="/sign-up">Create an account</Link> to save your profile and avatar.
           </p>
         ) : null}
-
-        <ProfileGameHistory user={user} />
       </section>
 
       <button

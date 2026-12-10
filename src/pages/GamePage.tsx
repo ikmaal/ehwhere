@@ -9,7 +9,7 @@ import { RoundScoreDisplay } from '../components/game/RoundScoreDisplay'
 import type { LatLngGuess } from '../components/game/GameGuessMap'
 import { GameStreetView } from '../components/game/GameStreetView'
 import { UserAvatar } from '../components/UserAvatar'
-import { getAvatarUrl } from '../utils/auth'
+import { getAvatarUrl, getDisplayName, isRegisteredUser } from '../utils/auth'
 import type { SingaporeLocation } from '../data/singaporeLocations'
 import { useAuth } from '../contexts/AuthContext'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -53,6 +53,7 @@ import {
 import { lobbyRoomToNavigation } from '../utils/lobbyApi'
 import { isInsideSingaporePlayArea } from '../utils/singaporeBoundary'
 import { recordFinishedLobbyGame } from '../utils/gameHistoryApi'
+import { submitSoloLeaderboardScore } from '../utils/soloLeaderboardApi'
 import { roundScoreComment } from '../utils/roundComments'
 import { clearActiveLobby, saveActiveLobby } from '../utils/lobby'
 
@@ -131,6 +132,7 @@ export function GamePage() {
   const roundEndingRef = useRef(false)
   const roundIndexRef = useRef(roundIndex)
   const historyRecordedRef = useRef(false)
+  const soloScoreRecordedRef = useRef(false)
   const configRef = useRef(config)
   const phaseRef = useRef(phase)
 
@@ -333,6 +335,14 @@ export function GamePage() {
   }, [config?.code, isMultiplayer, phase])
 
   useEffect(() => {
+    if (isMultiplayer || phase !== 'finished' || !config?.soloRanked) return
+    if (!user || !isRegisteredUser(user) || !isSupabaseConfigured) return
+    if (soloScoreRecordedRef.current) return
+    soloScoreRecordedRef.current = true
+    void submitSoloLeaderboardScore(getDisplayName(user), totalScore, getAvatarUrl(user))
+  }, [config?.soloRanked, isMultiplayer, phase, totalScore, user])
+
+  useEffect(() => {
     if (!isMultiplayer || phase !== 'finished' || !config?.code) return
     const lobbyCode = config.code
     void fetchGameLeaderboard(lobbyCode).then((board) => {
@@ -452,7 +462,7 @@ export function GamePage() {
   }, [config?.code, isMultiplayer, myMember?.rejoinFromRound, roundIndex, user])
 
   if (!config || totalRounds === 0) {
-    return <Navigate to="/create-lobby" replace />
+    return <Navigate to={config?.soloRanked ? '/solo' : '/create-lobby'} replace />
   }
 
   const minutes = Math.floor(timeLeft / 60)
@@ -783,24 +793,35 @@ export function GamePage() {
                 </ul>
               </>
             )}
-            <button
-              type="button"
-              className="game-finish__btn"
-              onClick={() => {
-                clearActiveGame()
-                if (config?.code) {
+            {config?.code ? (
+              <button
+                type="button"
+                className="game-finish__btn"
+                onClick={() => {
+                  clearActiveGame()
                   saveActiveLobby({
-                    code: config.code,
+                    code: config.code!,
                     rounds: config.rounds,
                     timeMinutes: config.timeMinutes,
                     gameMode: config.gameMode,
                   })
-                }
-                navigate('/lobby')
-              }}
-            >
-              Back to lobby
-            </button>
+                  navigate('/lobby')
+                }}
+              >
+                Back to lobby
+              </button>
+            ) : config?.soloRanked ? (
+              <button
+                type="button"
+                className="game-finish__btn"
+                onClick={() => {
+                  clearActiveGame()
+                  navigate('/solo')
+                }}
+              >
+                Play again
+              </button>
+            ) : null}
             <button
               type="button"
               className="game-finish__btn game-finish__btn--primary"

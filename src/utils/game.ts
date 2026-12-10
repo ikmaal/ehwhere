@@ -25,6 +25,8 @@ export type GameNavigationState = {
   code?: string
   /** When set, all players in a lobby use the same round locations. */
   locationIds?: string[]
+  /** Signed-in solo run; score counts toward the global solo leaderboard. */
+  soloRanked?: boolean
 }
 
 const ACTIVE_GAME_KEY = 'ehwhere.activeGame'

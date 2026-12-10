@@ -42,11 +42,11 @@ export default function App() {
               <Route path="/lobby" element={<LobbyPage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/solo" element={<SoloPage />} />
             </Route>
           </Route>
           <Route path="/profile/sign-up" element={<SignUpPage />} />
           <Route path="/1v1" element={<OneVsOnePage />} />
-          <Route path="/solo" element={<SoloPage />} />
           <Route path="/game" element={<GamePageRoute />} />
         </Routes>
       </AuthProvider>

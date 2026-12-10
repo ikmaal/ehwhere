@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Users, Link2, ChevronRight } from 'lucide-react'
+import { Users, Link2, ChevronRight, UserRound } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
+import { isRegisteredUser } from '../utils/auth'
 import { formatLobbyCodeInput, loadActiveLobby } from '../utils/lobby'
 
 const homeHeroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
@@ -15,6 +17,7 @@ type HomeLocationState = {
 export function HomePage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { user } = useAuth()
 
   const state = location.state as HomeLocationState | null
   const activeLobby = state?.joinLobby || state?.stayOnHome ? null : loadActiveLobby()
@@ -44,6 +47,27 @@ export function HomePage() {
       />
 
       <div className="menu-list home-menu">
+        <button
+          type="button"
+          className="menu-card menu-card--home"
+          onClick={() => {
+            if (!isRegisteredUser(user)) {
+              navigate('/profile/sign-up', { state: { from: '/solo' } })
+              return
+            }
+            navigate('/solo')
+          }}
+        >
+          <span className="menu-card__icon menu-card__icon--mint">
+            <UserRound size={22} strokeWidth={2} />
+          </span>
+          <span className="menu-card__body">
+            <p className="menu-card__title">Solo Play</p>
+            <p className="menu-card__desc">Get to the top of the leaderboard!</p>
+          </span>
+          <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
+        </button>
+
         <button
           type="button"
           className="menu-card menu-card--home"

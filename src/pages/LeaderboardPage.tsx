@@ -1,18 +1,127 @@
-import { Trophy } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Crown, Loader2, Trophy } from 'lucide-react'
+import { UserAvatar } from '../components/UserAvatar'
+import { useAuth } from '../contexts/AuthContext'
+import { getAvatarUrl } from '../utils/auth'
+import { isSupabaseConfigured } from '../lib/supabase'
+import {
+  fetchSoloLeaderboard,
+  type SoloLeaderboardRow,
+} from '../utils/soloLeaderboardApi'
+
+const leaderboardHeroUrl = `${import.meta.env.BASE_URL}ehwhere_leaderboard.jpg`
 
 export function LeaderboardPage() {
+  const { user } = useAuth()
+  const [rows, setRows] = useState<SoloLeaderboardRow[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchSoloLeaderboard().then((list) => {
+      if (!cancelled) {
+        setRows(list)
+        setLoading(false)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const showEmpty = !loading && rows.length === 0
+
   return (
     <main className="screen screen--leaderboard screen--with-nav">
-      <h1 className="page-title">Leaderboard</h1>
+      <img
+        className="leaderboard-hero"
+        src={leaderboardHeroUrl}
+        alt=""
+        aria-hidden
+        decoding="async"
+      />
 
-      <div className="leaderboard-coming-soon" role="status">
-        <span className="leaderboard-coming-soon__icon" aria-hidden>
-          <Trophy size={40} strokeWidth={1.75} />
-        </span>
-        <p className="leaderboard-coming-soon__title">Coming soon</p>
-        <p className="leaderboard-coming-soon__text">
-          Global and friends leaderboards are on the way.
-        </p>
+      <div className="leaderboard-body">
+        <header className="leaderboard-head">
+          <div className="leaderboard-head__titles">
+            <p className="leaderboard-label">Solo Play</p>
+            <p className="leaderboard-head__hint">Classic · 5 rounds · 1 min per round</p>
+          </div>
+          {!loading && !showEmpty ? (
+            <p className="leaderboard-head__count">
+              {rows.length} {rows.length === 1 ? 'player' : 'players'}
+            </p>
+          ) : null}
+        </header>
+
+        {loading ? (
+          <div className="leaderboard-loading" role="status">
+            <Loader2 className="leaderboard-loading__icon" size={28} strokeWidth={2} />
+            <p className="leaderboard-loading__text">Loading rankings…</p>
+          </div>
+        ) : showEmpty ? (
+          <div className="leaderboard-coming-soon" role="status">
+            <span className="leaderboard-coming-soon__icon" aria-hidden>
+              <Trophy size={40} strokeWidth={1.75} />
+            </span>
+            <p className="leaderboard-coming-soon__title">No scores yet</p>
+            <p className="leaderboard-coming-soon__text">
+              {isSupabaseConfigured
+                ? 'Be the first to post a solo run from the home screen.'
+                : 'Connect Supabase to enable the solo leaderboard.'}
+            </p>
+          </div>
+        ) : (
+          <ul className="leaderboard-list">
+            {rows.map((row, index) => {
+              const isYou = user?.id === row.userId
+              return (
+                <li
+                  key={row.userId}
+                  className={`leaderboard-row${isYou ? ' leaderboard-row--you' : ''}`}
+                >
+                  <span
+                    className={`leaderboard-row__rank${index < 3 ? ' leaderboard-row__rank--top' : ''}`}
+                  >
+                    {index + 1}
+                  </span>
+
+                  <div className="leaderboard-row__player">
+                    <span
+                      className={
+                        index === 0
+                          ? 'leaderboard-row__avatar-wrap leaderboard-row__avatar-wrap--first'
+                          : 'leaderboard-row__avatar-wrap'
+                      }
+                    >
+                      <UserAvatar
+                        className="leaderboard-row__avatar"
+                        avatarUrl={
+                          row.avatarUrl ?? (isYou ? getAvatarUrl(user) : null)
+                        }
+                        iconSize={20}
+                      />
+                      {index === 0 ? (
+                        <span className="leaderboard-row__crown" aria-hidden>
+                          <Crown size={14} strokeWidth={2.25} fill="currentColor" />
+                        </span>
+                      ) : null}
+                    </span>
+                    <p className="leaderboard-row__name">
+                      <span className="leaderboard-row__name-text">{row.displayName}</span>
+                      {isYou ? <span className="leaderboard-row__you">You</span> : null}
+                    </p>
+                  </div>
+
+                  <span className="leaderboard-row__score">
+                    {row.bestScore.toLocaleString()}
+                    <span className="leaderboard-row__score-suffix"> pts</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </div>
     </main>
   )

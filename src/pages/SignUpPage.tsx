@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { User, Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { formatAuthError } from '../utils/auth'
@@ -7,8 +7,14 @@ import { formatAuthError } from '../utils/auth'
 const signInHeroUrl = `${import.meta.env.BASE_URL}sign_in_hero.jpg`
 const skylineUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 
+type SignUpLocationState = {
+  from?: string
+}
+
 export function SignUpPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const returnTo = (location.state as SignUpLocationState | null)?.from
   const { isConfigured, signUp } = useAuth()
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -52,7 +58,7 @@ export function SignUpPage() {
       return
     }
 
-    navigate('/profile', { replace: true })
+    navigate(returnTo ?? '/profile', { replace: true })
   }
 
   return (

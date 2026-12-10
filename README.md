@@ -37,8 +37,9 @@ Restart `npm run dev` after changing env vars.
 5. **SQL Editor** — run [`supabase/storage.sql`](./supabase/storage.sql) to enable profile picture uploads (`avatars` bucket).
 6. **SQL Editor** — run [`supabase/lobbies.sql`](./supabase/lobbies.sql) for online lobby codes, player rosters, and shared game start.
 7. **SQL Editor** — run [`supabase/game.sql`](./supabase/game.sql) for per-round guesses, synced next round, and final standings.
-8. **SQL Editor** — run [`supabase/game-history.sql`](./supabase/game-history.sql) so signed-in players see past multiplayer results on Profile.
-9. **SQL Editor** — run [`supabase/lobbies-realtime.sql`](./supabase/lobbies-realtime.sql) so roster and game-start updates are instant (optional; the app also polls every few seconds).
+8. **SQL Editor** — run [`supabase/game-history.sql`](./supabase/game-history.sql) if you want finished multiplayer matches recorded in Supabase (optional; not shown in the app UI).
+9. **SQL Editor** — run [`supabase/solo-leaderboard.sql`](./supabase/solo-leaderboard.sql) so signed-in solo runs update the global leaderboard (best score only).
+10. **SQL Editor** — run [`supabase/lobbies-realtime.sql`](./supabase/lobbies-realtime.sql) so roster and game-start updates are instant (optional; the app also polls every few seconds).
 
 If saving a profile says **permission denied for table profiles**, run [`supabase/fix-profiles-permissions.sql`](./supabase/fix-profiles-permissions.sql) once in the SQL Editor.
 
@@ -55,6 +56,8 @@ For **synced round timers when players rejoin**, run [`supabase/lobby-round-time
 For **blocking rematch until everyone returns to the lobby**, run [`supabase/lobby-member-in-lobby.sql`](./supabase/lobby-member-in-lobby.sql) once in the SQL Editor.
 
 For **host handoff when leaving a waiting lobby** (and rejoin from the join list), run [`supabase/lobby-host-transfer.sql`](./supabase/lobby-host-transfer.sql) once in the SQL Editor.
+
+If the solo leaderboard was created before profile pictures were shown, run [`supabase/solo-leaderboard-avatar.sql`](./supabase/solo-leaderboard-avatar.sql) once in the SQL Editor (then play another solo run to refresh avatars).
 
 **Multiplayer lobbies** use a lightweight **guest session** (Supabase anonymous auth) when someone is not signed in — no email or password needed for create/join. Optional: sign in on Profile for a display name and avatar that show in the lobby.
 
