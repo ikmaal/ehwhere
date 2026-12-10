@@ -854,6 +854,54 @@
   flex-shrink: 0;
 }
 
+.lobby-option--stepper {
+  cursor: default;
+}
+
+.lobby-option--stepper:active {
+  background: #f7f7f7;
+}
+
+.lobby-option__stepper {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.lobby-option__step-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #5c6370;
+  flex-shrink: 0;
+}
+
+.lobby-option__step-btn:active:not(:disabled) {
+  color: #1f2124;
+}
+
+.lobby-option__step-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.lobby-option__value--stepper {
+  min-width: 1.25rem;
+  padding: 0 2px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1f2124;
+  font-variant-numeric: tabular-nums;
+}
+
 .lobby-create {
   display: flex;
   align-items: center;

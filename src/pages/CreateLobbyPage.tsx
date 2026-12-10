@@ -5,6 +5,7 @@ import {
   MapPin,
   Layers,
   Clock,
+  ChevronLeft,
   ChevronRight,
   UserPlus,
   Check,
@@ -12,12 +13,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { createOnlineLobby, lobbyRoomToNavigation } from '../utils/lobbyApi'
-import {
-  formatRoundsLabel,
-  formatTimeLabel,
-  generateLobbyCode,
-  saveActiveLobby,
-} from '../utils/lobby'
+import { generateLobbyCode, saveActiveLobby } from '../utils/lobby'
 import { GAME_MODE_HINTS, GAME_MODES, type GameMode } from '../utils/gameModes'
 
 const lobbyArtUrl = `${import.meta.env.BASE_URL}create_lobby.jpg`
@@ -25,13 +21,7 @@ const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const ROUND_OPTIONS = [1, 2, 3, 4, 5] as const
 const TIME_OPTIONS = [1, 2, 3, 4, 5] as const
 
-type PickerKind = 'mode' | 'rounds' | 'time'
-
-const PICKER_TITLES: Record<PickerKind, string> = {
-  mode: 'Game Mode',
-  rounds: 'Rounds',
-  time: 'Time',
-}
+type PickerKind = 'mode'
 
 export function CreateLobbyPage() {
   const navigate = useNavigate()
@@ -43,28 +33,33 @@ export function CreateLobbyPage() {
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
 
-  const rows = [
-    {
-      id: 'mode' as const,
-      label: 'Game Mode',
-      value: gameMode,
-      icon: MapPin,
-    },
-    {
-      id: 'rounds' as const,
-      label: 'Rounds',
-      value: formatRoundsLabel(rounds),
-      icon: Layers,
-    },
-    {
-      id: 'time' as const,
-      label: 'Time',
-      value: formatTimeLabel(timeMinutes),
-      icon: Clock,
-    },
-  ]
-
   const closePicker = () => setPicker(null)
+
+  const roundIndex = ROUND_OPTIONS.indexOf(rounds as (typeof ROUND_OPTIONS)[number])
+  const safeRoundIndex = roundIndex === -1 ? 0 : roundIndex
+  const canDecreaseRounds = safeRoundIndex > 0
+  const canIncreaseRounds = safeRoundIndex < ROUND_OPTIONS.length - 1
+
+  function changeRounds(delta: number) {
+    const nextIndex = Math.min(
+      ROUND_OPTIONS.length - 1,
+      Math.max(0, safeRoundIndex + delta),
+    )
+    setRounds(ROUND_OPTIONS[nextIndex]!)
+  }
+
+  const timeIndex = TIME_OPTIONS.indexOf(timeMinutes as (typeof TIME_OPTIONS)[number])
+  const safeTimeIndex = timeIndex === -1 ? 0 : timeIndex
+  const canDecreaseTime = safeTimeIndex > 0
+  const canIncreaseTime = safeTimeIndex < TIME_OPTIONS.length - 1
+
+  function changeTime(delta: number) {
+    const nextIndex = Math.min(
+      TIME_OPTIONS.length - 1,
+      Math.max(0, safeTimeIndex + delta),
+    )
+    setTimeMinutes(TIME_OPTIONS[nextIndex]!)
+  }
 
   async function handleCreateLobby() {
     const settings = { gameMode, rounds, timeMinutes }
@@ -134,28 +129,86 @@ export function CreateLobbyPage() {
 
       <div className="lobby-sheet">
         <ul className="lobby-options">
-          {rows.map(({ id, label, value, icon: Icon }) => (
-            <li key={id}>
-              <button
-                type="button"
-                className="lobby-option"
-                onClick={() => setPicker(id)}
-                aria-haspopup="dialog"
-                aria-expanded={picker === id}
-              >
-                <span className="lobby-option__icon" aria-hidden>
-                  <Icon size={18} strokeWidth={2} />
+          <li>
+            <button
+              type="button"
+              className="lobby-option"
+              onClick={() => setPicker('mode')}
+              aria-haspopup="dialog"
+              aria-expanded={picker === 'mode'}
+            >
+              <span className="lobby-option__icon" aria-hidden>
+                <MapPin size={18} strokeWidth={2} />
+              </span>
+              <span className="lobby-option__label">Game Mode</span>
+              <span className="lobby-option__value">{gameMode}</span>
+              <ChevronRight className="lobby-option__chevron" size={18} strokeWidth={2} />
+            </button>
+          </li>
+
+          <li>
+            <div className="lobby-option lobby-option--stepper">
+              <span className="lobby-option__icon" aria-hidden>
+                <Layers size={18} strokeWidth={2} />
+              </span>
+              <span className="lobby-option__label">Rounds</span>
+              <div className="lobby-option__stepper">
+                <button
+                  type="button"
+                  className="lobby-option__step-btn"
+                  aria-label="Fewer rounds"
+                  disabled={!canDecreaseRounds}
+                  onClick={() => changeRounds(-1)}
+                >
+                  <ChevronLeft size={18} strokeWidth={2.25} />
+                </button>
+                <span className="lobby-option__value lobby-option__value--stepper">
+                  {rounds}
                 </span>
-                <span className="lobby-option__label">{label}</span>
-                <span className="lobby-option__value">{value}</span>
-                <ChevronRight
-                  className="lobby-option__chevron"
-                  size={18}
-                  strokeWidth={2}
-                />
-              </button>
-            </li>
-          ))}
+                <button
+                  type="button"
+                  className="lobby-option__step-btn"
+                  aria-label="More rounds"
+                  disabled={!canIncreaseRounds}
+                  onClick={() => changeRounds(1)}
+                >
+                  <ChevronRight size={18} strokeWidth={2.25} />
+                </button>
+              </div>
+            </div>
+          </li>
+
+          <li>
+            <div className="lobby-option lobby-option--stepper">
+              <span className="lobby-option__icon" aria-hidden>
+                <Clock size={18} strokeWidth={2} />
+              </span>
+              <span className="lobby-option__label">Time</span>
+              <div className="lobby-option__stepper">
+                <button
+                  type="button"
+                  className="lobby-option__step-btn"
+                  aria-label="Less time per round"
+                  disabled={!canDecreaseTime}
+                  onClick={() => changeTime(-1)}
+                >
+                  <ChevronLeft size={18} strokeWidth={2.25} />
+                </button>
+                <span className="lobby-option__value lobby-option__value--stepper">
+                  {timeMinutes}
+                </span>
+                <button
+                  type="button"
+                  className="lobby-option__step-btn"
+                  aria-label="More time per round"
+                  disabled={!canIncreaseTime}
+                  onClick={() => changeTime(1)}
+                >
+                  <ChevronRight size={18} strokeWidth={2.25} />
+                </button>
+              </div>
+            </div>
+          </li>
         </ul>
 
         {createError ? (
@@ -187,7 +240,7 @@ export function CreateLobbyPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="lobby-picker-title" className="lobby-picker__title">
-              {PICKER_TITLES[picker]}
+              Game Mode
             </h2>
 
             <ul className="lobby-picker__list">
@@ -208,46 +261,6 @@ export function CreateLobbyPage() {
                           <span>{mode}</span>
                           <span className="lobby-picker__item-hint">{GAME_MODE_HINTS[mode]}</span>
                         </span>
-                        {selected ? <Check size={18} strokeWidth={2.5} /> : null}
-                      </button>
-                    </li>
-                  )
-                })}
-
-              {picker === 'rounds' &&
-                ROUND_OPTIONS.map((count) => {
-                  const selected = rounds === count
-                  return (
-                    <li key={count}>
-                      <button
-                        type="button"
-                        className={`lobby-picker__item${selected ? ' lobby-picker__item--selected' : ''}`}
-                        onClick={() => {
-                          setRounds(count)
-                          closePicker()
-                        }}
-                      >
-                        <span>{formatRoundsLabel(count)}</span>
-                        {selected ? <Check size={18} strokeWidth={2.5} /> : null}
-                      </button>
-                    </li>
-                  )
-                })}
-
-              {picker === 'time' &&
-                TIME_OPTIONS.map((minutes) => {
-                  const selected = timeMinutes === minutes
-                  return (
-                    <li key={minutes}>
-                      <button
-                        type="button"
-                        className={`lobby-picker__item${selected ? ' lobby-picker__item--selected' : ''}`}
-                        onClick={() => {
-                          setTimeMinutes(minutes)
-                          closePicker()
-                        }}
-                      >
-                        <span>{formatTimeLabel(minutes)}</span>
                         {selected ? <Check size={18} strokeWidth={2.5} /> : null}
                       </button>
                     </li>
