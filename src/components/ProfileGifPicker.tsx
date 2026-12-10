@@ -93,7 +93,9 @@ export function ProfileGifPicker({ selectedUrl, onSelect, disabled = false }: Pr
               disabled={disabled}
               onClick={() => onSelect(gif)}
             >
-              <img src={gif.previewUrl} alt="" loading="lazy" decoding="async" />
+              <span className="profile-gif-picker__thumb">
+                <img src={gif.previewUrl} alt="" loading="lazy" decoding="async" />
+              </span>
             </button>
           )
         })}
