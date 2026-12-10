@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Hash, RefreshCw, Users } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
@@ -18,6 +18,7 @@ type JoinLobbyLocationState = {
 }
 
 const JOIN_LIST_POLL_MS = 4000
+const JOIN_REFRESH_SPIN_MS = 600
 
 export function JoinLobbyPage() {
   const navigate = useNavigate()
@@ -40,6 +41,8 @@ export function JoinLobbyPage() {
   const [joiningCode, setJoiningCode] = useState<string | null>(null)
   const [lobbies, setLobbies] = useState<JoinableLobby[]>([])
   const [listLoading, setListLoading] = useState(isSupabaseConfigured)
+  const [refreshSpinning, setRefreshSpinning] = useState(false)
+  const refreshInFlightRef = useRef(false)
   const [sessionReady, setSessionReady] = useState(!isSupabaseConfigured)
 
   const codeReady = isValidLobbyCode(code)
@@ -78,6 +81,24 @@ export function JoinLobbyPage() {
     setLobbies(next)
     setListLoading(false)
   }, [online])
+
+  const handleRefreshLobbies = useCallback(async () => {
+    if (!online || busy || refreshInFlightRef.current) return
+    refreshInFlightRef.current = true
+    setRefreshSpinning(true)
+    setListLoading(true)
+    const startedAt = Date.now()
+    try {
+      await loadLobbies()
+    } finally {
+      const remaining = JOIN_REFRESH_SPIN_MS - (Date.now() - startedAt)
+      if (remaining > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, remaining))
+      }
+      setRefreshSpinning(false)
+      refreshInFlightRef.current = false
+    }
+  }, [busy, loadLobbies, online])
 
   useEffect(() => {
     if (!sessionReady) return
@@ -150,11 +171,19 @@ export function JoinLobbyPage() {
           <button
             type="button"
             className="join-lobby-page-header__refresh"
-            onClick={() => void loadLobbies()}
+            onClick={() => void handleRefreshLobbies()}
             aria-label="Refresh lobby list"
-            disabled={listLoading || busy}
+            aria-busy={refreshSpinning}
+            disabled={busy}
           >
-            <RefreshCw size={18} strokeWidth={2} />
+            <RefreshCw
+              size={18}
+              strokeWidth={2}
+              aria-hidden
+              className={
+                refreshSpinning ? 'join-lobby-page-header__refresh-icon--spin' : undefined
+              }
+            />
           </button>
         ) : (
           <span className="join-lobby-page-header__spacer" aria-hidden />

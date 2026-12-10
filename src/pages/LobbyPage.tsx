@@ -473,8 +473,10 @@ export function LobbyPage() {
                     useIconFallback={!player.avatarUrl}
                     iconSize={24}
                   />
+                  {player.isHost ? (
+                    <span className="lobby-player__badge">Host</span>
+                  ) : null}
                 </div>
-                {player.isHost ? <span className="lobby-player__badge">Host</span> : null}
                 <span className="lobby-player__name">{player.displayName}</span>
               </li>
             ))}
