@@ -397,63 +397,11 @@ export function LobbyPage() {
         <p className="lobby-room-subtitle">Share the lobby code with your friends</p>
 
         <div className="lobby-code-wrap">
-          <p className="lobby-code-label">Lobby code</p>
-          <div className="lobby-code-card">
-            <span className="lobby-code-text">{code}</span>
-          </div>
+          <span className="lobby-code-label">Lobby Code</span>
+          <span className="lobby-code-text">{code}</span>
         </div>
 
         <div className="lobby-players-panel">
-          <p className="lobby-players-count">
-            Players <strong>{playerCount}</strong> / {MAX_PLAYERS}
-          </p>
-
-          {isGuest && onlineLobby ? (
-            <div className="lobby-guest-name">
-              {guestNameEditing ? (
-                <form
-                  className="lobby-guest-name__form"
-                  onSubmit={(e) => void saveGuestDisplayName(e)}
-                >
-                  <input
-                    className="lobby-guest-name__input"
-                    type="text"
-                    value={guestNameDraft}
-                    onChange={(event) => setGuestNameDraft(event.target.value)}
-                    maxLength={32}
-                    autoComplete="nickname"
-                    aria-label="Display name"
-                    disabled={guestNameSaving}
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    className="lobby-guest-name__cancel"
-                    disabled={guestNameSaving}
-                    onClick={() => setGuestNameEditing(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="lobby-guest-name__save"
-                    disabled={guestNameSaving}
-                  >
-                    {guestNameSaving ? 'Saving…' : 'Save'}
-                  </button>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  className="lobby-guest-name__pill"
-                  onClick={openGuestNameEditor}
-                >
-                  Change display name
-                </button>
-              )}
-            </div>
-          ) : null}
-
           <ul className="lobby-players">
             {roster.map((player) => (
               <li key={player.userId} className="lobby-player">
@@ -489,6 +437,57 @@ export function LobbyPage() {
               </li>
             ))}
           </ul>
+
+          <div className="lobby-players-footer">
+            {isGuest && onlineLobby ? (
+              <div className="lobby-guest-name">
+                {guestNameEditing ? (
+                  <form
+                    className="lobby-guest-name__form"
+                    onSubmit={(e) => void saveGuestDisplayName(e)}
+                  >
+                    <input
+                      className="lobby-guest-name__input"
+                      type="text"
+                      value={guestNameDraft}
+                      onChange={(event) => setGuestNameDraft(event.target.value)}
+                      maxLength={32}
+                      autoComplete="nickname"
+                      aria-label="Display name"
+                      disabled={guestNameSaving}
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      className="lobby-guest-name__cancel"
+                      disabled={guestNameSaving}
+                      onClick={() => setGuestNameEditing(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="lobby-guest-name__save"
+                      disabled={guestNameSaving}
+                    >
+                      {guestNameSaving ? 'Saving…' : 'Save'}
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    className="lobby-guest-name__pill"
+                    onClick={openGuestNameEditor}
+                  >
+                    Change display name
+                  </button>
+                )}
+              </div>
+            ) : null}
+            <p className="lobby-players-count">
+              Players <strong>{playerCount}</strong> / {MAX_PLAYERS}
+            </p>
+          </div>
         </div>
       </div>
 
