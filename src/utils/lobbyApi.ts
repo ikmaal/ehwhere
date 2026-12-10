@@ -94,6 +94,35 @@ export function activeLobbyMembers(members: readonly LobbyMember[]): LobbyMember
   return members.filter((member) => member.inLobby)
 }
 
+/** Members still on /game (or results), not people who stepped out of a waiting lobby. */
+export function membersStillInGameUi(
+  members: readonly LobbyMember[],
+  room: Pick<LobbyRoom, 'status' | 'gamePhase'> | null | undefined,
+  playedUserIds?: ReadonlySet<string>,
+): LobbyMember[] {
+  if (!room || room.status === 'waiting') return []
+
+  return members.filter((member) => {
+    if (member.inLobby) return false
+    if (room.gamePhase !== 'finished') return true
+    if (playedUserIds) return playedUserIds.has(member.userId)
+    return member.rejoinFromRound != null
+  })
+}
+
+export async function fetchLobbyParticipantUserIds(code: string): Promise<Set<string>> {
+  if (!isSupabaseConfigured) return new Set()
+
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  const { data } = await supabase
+    .from('lobby_round_guesses')
+    .select('user_id')
+    .eq('lobby_code', normalized)
+
+  return new Set((data ?? []).map((row) => row.user_id as string))
+}
+
 export function allLobbyMembersInLobby(members: readonly Pick<LobbyMember, 'inLobby'>[]): boolean {
   const active = members.filter((member) => member.inLobby)
   return active.length > 0 && active.every((member) => member.inLobby)
@@ -592,14 +621,8 @@ export async function startOnlineGame(
       return 'Need at least one player in the lobby.'
     }
   } else {
-    const { data: guessRows } = await supabase
-      .from('lobby_round_guesses')
-      .select('user_id')
-      .eq('lobby_code', normalized)
-    const playedUserIds = new Set((guessRows ?? []).map((row) => row.user_id as string))
-    const notReturned = members.filter(
-      (member) => !member.inLobby && playedUserIds.has(member.userId),
-    )
+    const playedUserIds = await fetchLobbyParticipantUserIds(normalized)
+    const notReturned = membersStillInGameUi(members, room, playedUserIds)
     if (notReturned.length > 0) {
       return notReturned.length === 1
         ? '1 player is still in the last game. Everyone must return to the lobby first.'

@@ -25,7 +25,9 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import {
   activeLobbyMembers,
   fetchLobbyMembers,
+  fetchLobbyParticipantUserIds,
   fetchLobbyRoom,
+  membersStillInGameUi,
   lobbyRoomToNavigation,
   leaveOnlineLobby,
   memberParticipatesInRound,
@@ -236,6 +238,34 @@ export function LobbyPage() {
     }
   }, [])
 
+  const [rematchParticipantIds, setRematchParticipantIds] = useState<Set<string> | null>(null)
+
+  useEffect(() => {
+    if (!lobby?.code || room?.status !== 'playing' || room.gamePhase !== 'finished') {
+      setRematchParticipantIds(null)
+      return
+    }
+
+    let cancelled = false
+    void fetchLobbyParticipantUserIds(lobby.code).then((ids) => {
+      if (!cancelled) setRematchParticipantIds(ids)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [lobby?.code, room?.status, room?.gamePhase])
+
+  const playersStillInGame = useMemo(
+    () =>
+      membersStillInGameUi(
+        members,
+        room,
+        rematchParticipantIds ?? undefined,
+      ),
+    [members, room, rematchParticipantIds],
+  )
+
   if (!lobby?.code) {
     return <Navigate to="/home" replace state={{ joinLobby: true }} />
   }
@@ -261,10 +291,6 @@ export function LobbyPage() {
       ? activeLobbyMembers(members)
       : fallbackPlayers
     : fallbackPlayers
-  const playersStillInGame = onlineLobby
-    ? members.filter((member) => !member.inLobby)
-    : roster.filter((member) => !member.inLobby)
-
   const myRosterEntry = user ? roster.find((member) => member.userId === user.id) : undefined
   const waitingRejoinRound =
     onlineLobby &&
