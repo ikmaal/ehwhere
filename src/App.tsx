@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import './App.css'
 import { AuthProvider } from './contexts/AuthContext'
 import { AppShell } from './components/AppShell'
@@ -14,6 +14,15 @@ import { ProfilePage } from './pages/ProfilePage'
 import { SignUpPage } from './pages/SignUpPage'
 import { SoloPage } from './pages/SoloPage'
 import { GamePage } from './pages/GamePage'
+import { loadActiveGame, type GameNavigationState } from './utils/game'
+
+function GamePageRoute() {
+  const location = useLocation()
+  const fromNav = location.state as GameNavigationState | null | undefined
+  const config = fromNav?.rounds ? fromNav : loadActiveGame()
+  const remountKey = `${config?.code ?? 'solo'}:${config?.locationIds?.join('|') ?? 'local'}`
+  return <GamePage key={remountKey} />
+}
 
 const routerBasename =
   import.meta.env.BASE_URL === '/' ? undefined : import.meta.env.BASE_URL.replace(/\/$/, '')
@@ -38,7 +47,7 @@ export default function App() {
           <Route path="/profile/sign-up" element={<SignUpPage />} />
           <Route path="/1v1" element={<OneVsOnePage />} />
           <Route path="/solo" element={<SoloPage />} />
-          <Route path="/game" element={<GamePage />} />
+          <Route path="/game" element={<GamePageRoute />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

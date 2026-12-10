@@ -33,6 +33,19 @@ export type LobbyGameSync = {
   currentRoundStartedAt: string | null
   /** Game start time; fallback for round 0 if current_round_started_at is missing. */
   gameStartedAt: string | null
+  locationIds: string[] | null
+  gameMode: string
+  rounds: number
+}
+
+export function haveLobbyLocationIdsChanged(
+  previous: readonly string[] | undefined,
+  next: readonly string[] | null | undefined,
+): boolean {
+  if (!next?.length) return false
+  if (!previous?.length) return true
+  if (previous.length !== next.length) return true
+  return previous.some((id, index) => id !== next[index])
 }
 
 export function secondsRemainingInRound(
@@ -66,6 +79,9 @@ export async function fetchLobbyGameSync(code: string): Promise<LobbyGameSync | 
     timeMinutes: room.timeMinutes,
     currentRoundStartedAt: room.currentRoundStartedAt,
     gameStartedAt: room.gameStartedAt,
+    locationIds: room.locationIds,
+    gameMode: room.gameMode,
+    rounds: room.rounds,
   }
 }
 

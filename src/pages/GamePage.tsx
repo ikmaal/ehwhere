@@ -21,6 +21,7 @@ import {
   fetchLobbyGameSync,
   fetchPlayerLobbyGuesses,
   fetchRoundGuesses,
+  haveLobbyLocationIdsChanged,
   mergeLeaderboardWithRoster,
   mergeRoundReveal,
   rosterUserIds,
@@ -36,15 +37,18 @@ import {
   fetchLobbyMembers,
   markMemberAbsentUntilNextRound,
   memberParticipatesInRound,
+  setLobbyMemberInLobby,
   type LobbyMember,
 } from '../utils/lobbyApi'
 import {
   clearActiveGame,
   loadActiveGame,
+  lobbyToGameState,
   resolveRoundLocations,
   saveActiveGame,
   type GameNavigationState,
 } from '../utils/game'
+import { lobbyRoomToNavigation } from '../utils/lobbyApi'
 import { isInsideSingaporePlayArea } from '../utils/singaporeBoundary'
 import { recordFinishedLobbyGame } from '../utils/gameHistoryApi'
 import { roundScoreComment } from '../utils/roundComments'
@@ -125,10 +129,14 @@ export function GamePage() {
   const roundEndingRef = useRef(false)
   const roundIndexRef = useRef(roundIndex)
   const historyRecordedRef = useRef(false)
+  const configRef = useRef(config)
+  const phaseRef = useRef(phase)
 
   guessRef.current = guess
   timeLeftRef.current = timeLeft
   roundIndexRef.current = roundIndex
+  configRef.current = config
+  phaseRef.current = phase
 
   const timePressure = isTimePressureMode(config?.gameMode ?? '')
   const isHost = !isMultiplayer || (user?.id != null && user.id === hostId)
@@ -160,6 +168,12 @@ export function GamePage() {
     if (!isMultiplayer || !config?.code) return
     void ensureLobbySession()
   }, [config?.code, ensureLobbySession, isMultiplayer])
+
+  useEffect(() => {
+    if (!isMultiplayer || !config?.code || !user) return
+
+    void setLobbyMemberInLobby(config.code, user.id, false)
+  }, [config?.code, isMultiplayer, user?.id])
 
   useEffect(() => {
     if (!isMultiplayer || !config?.code || !user || roundLocations.length === 0) return
@@ -250,11 +264,42 @@ export function GamePage() {
         })
         return
       }
+
+      const idsChanged = haveLobbyLocationIdsChanged(
+        configRef.current?.locationIds,
+        sync.locationIds,
+      )
+      const rematchWhileOnResults =
+        phaseRef.current === 'finished' && sync.gamePhase === 'playing'
+
+      if (sync.locationIds?.length && (idsChanged || rematchWhileOnResults)) {
+        const navigation = lobbyRoomToNavigation({
+          code: config.code!,
+          hostId: sync.hostId,
+          gameMode: sync.gameMode,
+          rounds: sync.rounds,
+          timeMinutes: sync.timeMinutes,
+          status: 'playing',
+          locationIds: sync.locationIds,
+          currentRound: sync.currentRound,
+          gamePhase: sync.gamePhase,
+          currentRoundStartedAt: sync.currentRoundStartedAt,
+          gameStartedAt: sync.gameStartedAt,
+        })
+        const gameState: GameNavigationState = {
+          ...lobbyToGameState(navigation),
+          locationIds: sync.locationIds,
+        }
+        saveActiveGame(gameState)
+        navigate('/game', { replace: true, state: gameState })
+        return
+      }
+
       if (sync.currentRound !== roundIndexRef.current) {
         resetForRound(sync.currentRound, sync)
       }
     })
-  }, [config?.code, isMultiplayer, resetForRound])
+  }, [config?.code, isMultiplayer, navigate, resetForRound])
 
   useEffect(() => {
     if (!isMultiplayer || !config?.code) return

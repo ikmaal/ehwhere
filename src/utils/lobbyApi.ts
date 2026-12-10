@@ -17,6 +17,8 @@ export type LobbyMember = {
   isHost: boolean
   /** First round index (0-based) this member plays after a mid-game absence. */
   rejoinFromRound: number | null
+  /** True when the player is on the lobby screen (not still in the game UI). */
+  inLobby: boolean
 }
 
 export type LobbyRoom = LobbyNavigationState & {
@@ -49,6 +51,7 @@ type LobbyMemberRow = {
   avatar_url: string | null
   is_host: boolean
   rejoin_from_round: number | null
+  in_lobby: boolean
 }
 
 function memberPayload(user: User) {
@@ -83,7 +86,30 @@ function rowToMember(row: LobbyMemberRow): LobbyMember {
     isHost: row.is_host,
     rejoinFromRound:
       typeof row.rejoin_from_round === 'number' ? row.rejoin_from_round : null,
+    inLobby: row.in_lobby !== false,
   }
+}
+
+export function allLobbyMembersInLobby(members: readonly Pick<LobbyMember, 'inLobby'>[]): boolean {
+  return members.length > 0 && members.every((member) => member.inLobby)
+}
+
+export async function setLobbyMemberInLobby(
+  code: string,
+  userId: string,
+  inLobby: boolean,
+): Promise<string | null> {
+  if (!isSupabaseConfigured) return null
+
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  const { error } = await supabase
+    .from('lobby_members')
+    .update({ in_lobby: inLobby })
+    .eq('lobby_code', normalized)
+    .eq('user_id', userId)
+
+  return error?.message ?? null
 }
 
 export function memberParticipatesInRound(
@@ -292,7 +318,7 @@ export async function fetchLobbyMembers(code: string): Promise<LobbyMember[]> {
   const normalized = normalizeLobbyCode(code)
   const { data, error } = await supabase
     .from('lobby_members')
-    .select('user_id, display_name, avatar_url, is_host, rejoin_from_round')
+    .select('user_id, display_name, avatar_url, is_host, rejoin_from_round, in_lobby')
     .eq('lobby_code', normalized)
     .order('is_host', { ascending: false })
     .order('joined_at', { ascending: true })
@@ -438,6 +464,14 @@ export async function startOnlineGame(
   const canRematch = room.status === 'playing' && room.gamePhase === 'finished'
   if (!canStartFresh && !canRematch) {
     return 'A game is already in progress.'
+  }
+
+  const members = await fetchLobbyMembers(normalized)
+  if (!allLobbyMembersInLobby(members)) {
+    const waiting = members.filter((member) => !member.inLobby).length
+    return waiting === 1
+      ? '1 player is still in the last game. Everyone must return to the lobby first.'
+      : `${waiting} players are still in the last game. Everyone must return to the lobby first.`
   }
 
   const { error: clearError } = await supabase

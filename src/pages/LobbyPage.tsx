@@ -28,6 +28,7 @@ import {
   lobbyRoomToNavigation,
   leaveOnlineLobby,
   memberParticipatesInRound,
+  setLobbyMemberInLobby,
   startOnlineGame,
   subscribeLobbyRoom,
   updateLobbyMemberDisplayName,
@@ -35,9 +36,12 @@ import {
   type LobbyRoom,
 } from '../utils/lobbyApi'
 import { locationIdsForRoundsAsync, lobbyToGameState, saveActiveGame } from '../utils/game'
+import { createLobbyChatConnection } from '../utils/lobbyChat'
 
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const MAX_PLAYERS = 5
+const LOBBY_CHAT_BUBBLE_MS = 6000
+const LOBBY_CHAT_MAX_LENGTH = 80
 
 function useLobbyState(): LobbyNavigationState | null {
   const location = useLocation()
@@ -67,6 +71,32 @@ export function LobbyPage() {
   const launchedRef = useRef(false)
   const membersRef = useRef<LobbyMember[]>([])
   const roomRef = useRef<LobbyRoom | null>(null)
+  const [chatDraft, setChatDraft] = useState('')
+  const [chatBubbles, setChatBubbles] = useState<Record<string, string>>({})
+  const chatBubbleTimersRef = useRef<Map<string, number>>(new Map())
+  const chatConnectionRef = useRef<ReturnType<typeof createLobbyChatConnection> | null>(null)
+
+  const showChatBubble = useCallback((userId: string, text: string) => {
+    const trimmed = text.trim().slice(0, LOBBY_CHAT_MAX_LENGTH)
+    if (!trimmed) return
+
+    setChatBubbles((previous) => ({ ...previous, [userId]: trimmed }))
+
+    const existing = chatBubbleTimersRef.current.get(userId)
+    if (existing) window.clearTimeout(existing)
+
+    const timer = window.setTimeout(() => {
+      setChatBubbles((previous) => {
+        if (previous[userId] !== trimmed) return previous
+        const next = { ...previous }
+        delete next[userId]
+        return next
+      })
+      chatBubbleTimersRef.current.delete(userId)
+    }, LOBBY_CHAT_BUBBLE_MS)
+
+    chatBubbleTimersRef.current.set(userId, timer)
+  }, [])
 
   useEffect(() => {
     membersRef.current = members
@@ -168,6 +198,38 @@ export function LobbyPage() {
     }
   }, [lobby?.code, onlineLobby, tryEnterSharedGame])
 
+  useEffect(() => {
+    if (!lobby?.code || !onlineLobby || !user) return
+
+    void setLobbyMemberInLobby(lobby.code, user.id, true)
+    return () => {
+      void setLobbyMemberInLobby(lobby.code, user.id, false)
+    }
+  }, [lobby?.code, onlineLobby, user])
+
+  useEffect(() => {
+    if (!lobby?.code || !onlineLobby) return
+
+    const connection = createLobbyChatConnection(lobby.code, (message) => {
+      showChatBubble(message.userId, message.text)
+    })
+    chatConnectionRef.current = connection
+
+    return () => {
+      connection.close()
+      chatConnectionRef.current = null
+    }
+  }, [lobby?.code, onlineLobby, showChatBubble])
+
+  useEffect(() => {
+    return () => {
+      for (const timer of chatBubbleTimersRef.current.values()) {
+        window.clearTimeout(timer)
+      }
+      chatBubbleTimersRef.current.clear()
+    }
+  }, [])
+
   if (!lobby?.code) {
     return <Navigate to="/home" replace state={{ joinLobby: true }} />
   }
@@ -183,11 +245,13 @@ export function LobbyPage() {
           avatarUrl: getAvatarUrl(user),
           isHost: room ? user.id === room.hostId : !onlineLobby,
           rejoinFromRound: null,
+          inLobby: true,
         },
       ]
     : []
 
   const roster = onlineLobby ? (members.length > 0 ? members : fallbackPlayers) : fallbackPlayers
+  const playersStillInGame = roster.filter((member) => !member.inLobby)
 
   const myRosterEntry = user ? roster.find((member) => member.userId === user.id) : undefined
   const waitingRejoinRound =
@@ -236,6 +300,25 @@ export function LobbyPage() {
     membersRef.current = nextRoster
     setGuestNameEditing(false)
     setGuestNameSaving(false)
+  }
+
+  function handleLobbyChatSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!user) return
+
+    const trimmed = chatDraft.trim().slice(0, LOBBY_CHAT_MAX_LENGTH)
+    if (!trimmed) return
+
+    setChatDraft('')
+    showChatBubble(user.id, trimmed)
+
+    if (onlineLobby && lobby?.code) {
+      chatConnectionRef.current?.send({
+        id: crypto.randomUUID(),
+        userId: user.id,
+        text: trimmed,
+      })
+    }
   }
 
   async function handleStartGame() {
@@ -369,12 +452,19 @@ export function LobbyPage() {
           <ul className="lobby-players">
             {roster.map((player) => (
               <li key={player.userId} className="lobby-player">
-                <UserAvatar
-                  className="lobby-player__avatar lobby-player__avatar--photo"
-                  avatarUrl={player.avatarUrl}
-                  useIconFallback={!player.avatarUrl}
-                  iconSize={24}
-                />
+                <div className="lobby-player__avatar-wrap">
+                  {chatBubbles[player.userId] ? (
+                    <span className="lobby-player__bubble" role="status">
+                      {chatBubbles[player.userId]}
+                    </span>
+                  ) : null}
+                  <UserAvatar
+                    className="lobby-player__avatar lobby-player__avatar--photo"
+                    avatarUrl={player.avatarUrl}
+                    useIconFallback={!player.avatarUrl}
+                    iconSize={24}
+                  />
+                </div>
                 {player.isHost ? <span className="lobby-player__badge">Host</span> : null}
                 <span className="lobby-player__name">{player.displayName}</span>
               </li>
@@ -401,6 +491,14 @@ export function LobbyPage() {
 
         {lobbyError ? (
           <p className="sign-in-banner sign-in-banner--error lobby-room-error">{lobbyError}</p>
+        ) : null}
+
+        {isHost && onlineLobby && playersStillInGame.length > 0 ? (
+          <p className="sign-in-banner sign-in-banner--info lobby-room-waiting">
+            {playersStillInGame.length === 1
+              ? '1 player is still in the game. Start when everyone is back in the lobby.'
+              : `${playersStillInGame.length} players are still in the game. Start when everyone is back in the lobby.`}
+          </p>
         ) : null}
 
         <section className="lobby-settings-card" aria-label="Lobby settings">
@@ -435,6 +533,20 @@ export function LobbyPage() {
           </div>
         </section>
 
+        <form className="lobby-chat" onSubmit={handleLobbyChatSubmit}>
+          <input
+            className="lobby-chat__input"
+            type="text"
+            value={chatDraft}
+            onChange={(event) => setChatDraft(event.target.value)}
+            placeholder="Say something to the lobby…"
+            maxLength={LOBBY_CHAT_MAX_LENGTH}
+            autoComplete="off"
+            aria-label="Lobby chat message"
+            disabled={!user}
+          />
+        </form>
+
         {isHost ? (
           <button
             type="button"
@@ -443,7 +555,8 @@ export function LobbyPage() {
               starting ||
               authLoading ||
               (isSupabaseConfigured && !guestSessionReady) ||
-              Boolean(onlineLobby && !room)
+              Boolean(onlineLobby && !room) ||
+              Boolean(onlineLobby && playersStillInGame.length > 0)
             }
             onClick={() => void handleStartGame()}
           >
