@@ -33,6 +33,8 @@ type GameGuessModalProps = {
   onNextRound?: () => void
   nextRoundLabel?: string
   playerPins?: MapPlayerPin[]
+  guessAvatarUrl?: string | null
+  guessPinColor?: string
   playerResults?: PlayerRevealRow[]
   waitingForHost?: boolean
   hostWaitingForPlayers?: boolean
@@ -61,6 +63,8 @@ export function GameGuessModal({
   onNextRound,
   nextRoundLabel = 'Next round',
   playerPins = [],
+  guessAvatarUrl = null,
+  guessPinColor = '#dc2626',
   playerResults = [],
   waitingForHost = false,
   hostWaitingForPlayers = false,
@@ -159,6 +163,8 @@ export function GameGuessModal({
           {mapReady ? (
             <GameGuessMap
               guess={playerPins.length > 0 ? null : guess}
+              guessAvatarUrl={guessAvatarUrl}
+              guessPinColor={guessPinColor}
               playerPins={readOnly ? playerPins : []}
               actual={actual}
               onGuess={onGuess}

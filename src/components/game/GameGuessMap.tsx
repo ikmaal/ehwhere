@@ -12,14 +12,31 @@ export type MapPlayerPin = {
   userId: string
   guess: LatLngGuess
   color: string
+  avatarUrl?: string | null
 }
 
-const GUESS_MARKER_STYLE: L.CircleMarkerOptions = {
-  radius: 9,
-  color: '#dc2626',
-  fillColor: '#dc2626',
-  fillOpacity: 1,
-  weight: 2,
+const GUESS_PIN_SIZE_PX = 44
+const REVEAL_PIN_SIZE_PX = 40
+
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+}
+
+function avatarMarkerIcon(
+  avatarUrl: string | null | undefined,
+  color: string,
+  sizePx: number,
+): L.DivIcon {
+  const inner = avatarUrl
+    ? `<img src="${escapeAttr(avatarUrl)}" alt="" class="game-map-pin__img" decoding="async" />`
+    : `<span class="game-map-pin__fallback" style="background-color:${escapeAttr(color)}"></span>`
+
+  return L.divIcon({
+    className: 'game-map-pin',
+    html: `<div class="game-map-pin__frame" style="width:${sizePx}px;height:${sizePx}px;border-color:${escapeAttr(color)}">${inner}</div>`,
+    iconSize: [sizePx, sizePx],
+    iconAnchor: [sizePx / 2, sizePx / 2],
+  })
 }
 
 const ACTUAL_MARKER_STYLE: L.CircleMarkerOptions = {
@@ -32,6 +49,8 @@ const ACTUAL_MARKER_STYLE: L.CircleMarkerOptions = {
 
 type GameGuessMapProps = {
   guess: LatLngGuess | null
+  guessAvatarUrl?: string | null
+  guessPinColor?: string
   playerPins?: MapPlayerPin[]
   actual?: LatLngGuess | null
   onGuess: (guess: LatLngGuess) => void
@@ -41,6 +60,8 @@ type GameGuessMapProps = {
 
 export function GameGuessMap({
   guess,
+  guessAvatarUrl = null,
+  guessPinColor = '#dc2626',
   playerPins = [],
   actual,
   onGuess,
@@ -49,8 +70,8 @@ export function GameGuessMap({
 }: GameGuessMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
-  const guessMarkerRef = useRef<L.CircleMarker | null>(null)
-  const playerMarkersRef = useRef<L.CircleMarker[]>([])
+  const guessMarkerRef = useRef<L.Marker | null>(null)
+  const playerMarkersRef = useRef<L.Marker[]>([])
   const actualMarkerRef = useRef<L.CircleMarker | null>(null)
   const lineRef = useRef<L.Polyline | null>(null)
   const onGuessRef = useRef(onGuess)
@@ -138,20 +159,20 @@ export function GameGuessMap({
     const revealMode = playerPins.length > 0
 
     if (!revealMode && guess) {
-      guessMarkerRef.current = L.circleMarker(
+      guessMarkerRef.current = L.marker(
         [guess.lat, guess.lng],
-        GUESS_MARKER_STYLE,
+        {
+          icon: avatarMarkerIcon(guessAvatarUrl, guessPinColor, GUESS_PIN_SIZE_PX),
+          interactive: false,
+        },
       ).addTo(map)
     }
 
     if (revealMode) {
       for (const pin of playerPins) {
-        const marker = L.circleMarker([pin.guess.lat, pin.guess.lng], {
-          radius: 9,
-          color: pin.color,
-          fillColor: pin.color,
-          fillOpacity: 1,
-          weight: 2,
+        const marker = L.marker([pin.guess.lat, pin.guess.lng], {
+          icon: avatarMarkerIcon(pin.avatarUrl, pin.color, REVEAL_PIN_SIZE_PX),
+          interactive: false,
         }).addTo(map)
         playerMarkersRef.current.push(marker)
       }
@@ -194,7 +215,7 @@ export function GameGuessMap({
     } else {
       revealBoundsFittedRef.current = false
     }
-  }, [guess, playerPins, actual])
+  }, [guess, guessAvatarUrl, guessPinColor, playerPins, actual])
 
   useEffect(() => {
     revealBoundsFittedRef.current = false

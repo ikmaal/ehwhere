@@ -465,13 +465,21 @@ export function GamePage() {
   const rosterIds = rosterUserIds(lobbyMembers)
   const roundReveal = mergeRoundReveal(lobbyMembers, roundGuesses, roundIndex)
 
+  const memberByUserId = new Map(lobbyMembers.map((member) => [member.userId, member]))
+
   const playerPins = roundReveal
     .filter((row): row is typeof row & { guess: LatLngGuess } => Boolean(row.guess))
     .map((row) => ({
       userId: row.userId,
       guess: row.guess,
       color: colorForPlayer(row.userId, rosterIds),
+      avatarUrl: memberByUserId.get(row.userId)?.avatarUrl ?? null,
     }))
+
+  const myGuessAvatarUrl = user
+    ? (getAvatarUrl(user) ?? memberByUserId.get(user.id)?.avatarUrl ?? null)
+    : null
+  const myGuessPinColor = user ? colorForPlayer(user.id, rosterIds) : '#dc2626'
 
   const playerResults =
     isMultiplayer && phase === 'result' && roundReveal.length > 0
@@ -638,6 +646,8 @@ export function GamePage() {
           open={guessModalOpen && phase !== 'finished'}
           countdownSeconds={guessMapOpen && showFinalCountdown ? timeLeft : null}
           guess={phase === 'result' ? (roundResult?.guess ?? null) : guess}
+          guessAvatarUrl={myGuessAvatarUrl}
+          guessPinColor={myGuessPinColor}
           playerPins={useMultiReveal ? playerPins : []}
           playerResults={playerResults}
           actual={
