@@ -45,6 +45,7 @@ const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const MAX_PLAYERS = 5
 const LOBBY_CHAT_BUBBLE_MS = 5000
 const LOBBY_CHAT_MAX_LENGTH = 80
+const HOST_TRANSFER_POPUP_MS = 6500
 
 function useLobbyState(): LobbyNavigationState | null {
   const location = useLocation()
@@ -80,6 +81,51 @@ export function LobbyPage() {
   >({})
   const chatBubbleTimersRef = useRef<Map<string, number>>(new Map())
   const chatConnectionRef = useRef<ReturnType<typeof createLobbyChatConnection> | null>(null)
+  const hostIdRef = useRef<string | null>(null)
+  const hostTrackingReadyRef = useRef(false)
+  const hostTransferTimerRef = useRef<number | null>(null)
+  const [hostTransferNotice, setHostTransferNotice] = useState<string | null>(null)
+
+  const dismissHostTransferNotice = useCallback(() => {
+    if (hostTransferTimerRef.current != null) {
+      window.clearTimeout(hostTransferTimerRef.current)
+      hostTransferTimerRef.current = null
+    }
+    setHostTransferNotice(null)
+  }, [])
+
+  const notifyHostTransfer = useCallback(
+    (lobbyCode: string, newHostId: string) => {
+      const showNotice = (roster: LobbyMember[]) => {
+        const newHost = roster.find((member) => member.userId === newHostId)
+        const hostName = newHost?.displayName.trim() || 'A player'
+        const message =
+          user?.id === newHostId
+            ? `The host has left the lobby. You're the new host.`
+            : `The host has left the lobby. ${hostName} is now the host.`
+
+        dismissHostTransferNotice()
+        setHostTransferNotice(message)
+        hostTransferTimerRef.current = window.setTimeout(() => {
+          setHostTransferNotice(null)
+          hostTransferTimerRef.current = null
+        }, HOST_TRANSFER_POPUP_MS)
+      }
+
+      const cachedHost = membersRef.current.find((member) => member.userId === newHostId)
+      if (cachedHost?.displayName.trim()) {
+        showNotice(membersRef.current)
+        return
+      }
+
+      void fetchLobbyMembers(lobbyCode).then((fresh) => {
+        membersRef.current = fresh
+        setMembers(fresh)
+        showNotice(fresh)
+      })
+    },
+    [dismissHostTransferNotice, user?.id],
+  )
 
   const showChatBubble = useCallback((userId: string, text: string) => {
     const trimmed = text.trim().slice(0, LOBBY_CHAT_MAX_LENGTH)
@@ -167,6 +213,10 @@ export function LobbyPage() {
   useEffect(() => {
     if (!lobby?.code || !onlineLobby) return
 
+    hostIdRef.current = null
+    hostTrackingReadyRef.current = false
+    dismissHostTransferNotice()
+
     let cancelled = false
 
     void (async () => {
@@ -177,6 +227,8 @@ export function LobbyPage() {
         return
       }
       setRoom(fetched)
+      hostIdRef.current = fetched.hostId
+      hostTrackingReadyRef.current = true
       const roster = await fetchLobbyMembers(lobby.code)
       if (cancelled) return
       setMembers(roster)
@@ -186,6 +238,17 @@ export function LobbyPage() {
 
     const unsubscribe = subscribeLobbyRoom(lobby.code, {
       onRoomUpdate: (nextRoom) => {
+        const previousHostId = hostIdRef.current
+        if (
+          hostTrackingReadyRef.current &&
+          previousHostId &&
+          previousHostId !== nextRoom.hostId &&
+          nextRoom.status === 'waiting'
+        ) {
+          notifyHostTransfer(lobby.code, nextRoom.hostId)
+        }
+        hostIdRef.current = nextRoom.hostId
+        hostTrackingReadyRef.current = true
         setRoom(nextRoom)
         roomRef.current = nextRoom
         tryEnterSharedGame(nextRoom, membersRef.current)
@@ -203,8 +266,9 @@ export function LobbyPage() {
     return () => {
       cancelled = true
       unsubscribe()
+      dismissHostTransferNotice()
     }
-  }, [lobby?.code, onlineLobby, tryEnterSharedGame])
+  }, [dismissHostTransferNotice, lobby?.code, notifyHostTransfer, onlineLobby, tryEnterSharedGame])
 
   useEffect(() => {
     if (!lobby?.code || !onlineLobby || !user) return
@@ -399,6 +463,26 @@ export function LobbyPage() {
 
   return (
     <main className="screen screen--lobby screen--with-nav">
+      {hostTransferNotice ? (
+        <div
+          className="lobby-host-transfer-popover"
+          role="alertdialog"
+          aria-live="assertive"
+          aria-label="Host change"
+        >
+          <div className="lobby-host-transfer-popover__card">
+            <p className="lobby-host-transfer-popover__text">{hostTransferNotice}</p>
+            <button
+              type="button"
+              className="lobby-host-transfer-popover__dismiss"
+              onClick={dismissHostTransferNotice}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <header className="lobby-room-header">
         <button
           type="button"

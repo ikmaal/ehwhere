@@ -1115,6 +1115,48 @@
   padding-bottom: 92px;
 }
 
+.lobby-host-transfer-popover {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 24px;
+  background: rgba(20, 22, 26, 0.42);
+}
+
+.lobby-host-transfer-popover__card {
+  width: 100%;
+  max-width: 300px;
+  padding: 22px 20px 18px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.16);
+  text-align: center;
+}
+
+.lobby-host-transfer-popover__text {
+  margin: 0 0 16px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #1a1c1f;
+}
+
+.lobby-host-transfer-popover__dismiss {
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 999px;
+  background: #1c1c1e;
+  color: #ffffff;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .lobby-room-header {
   display: grid;
   grid-template-columns: 40px 1fr 40px;
