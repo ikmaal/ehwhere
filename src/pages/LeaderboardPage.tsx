@@ -4,14 +4,12 @@ import { UserAvatar } from '../components/UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl } from '../utils/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { AppImage } from '../components/AppImage'
 import {
   fetchSoloLeaderboard,
   type SoloLeaderboardRow,
 } from '../utils/soloLeaderboardApi'
-import { assetUrl } from '../utils/assetUrl'
 
-const leaderboardHeroUrl = assetUrl('ehwhere_leaderboard.jpg')
+const leaderboardHeroUrl = `${import.meta.env.BASE_URL}ehwhere_leaderboard.jpg`
 
 export function LeaderboardPage() {
   const { user } = useAuth()
@@ -35,7 +33,13 @@ export function LeaderboardPage() {
 
   return (
     <main className="screen screen--leaderboard screen--with-nav">
-      <AppImage className="leaderboard-hero" src={leaderboardHeroUrl} aria-hidden priority />
+      <img
+        className="leaderboard-hero"
+        src={leaderboardHeroUrl}
+        alt=""
+        aria-hidden
+        decoding="async"
+      />
 
       <div className="leaderboard-body">
         <header className="leaderboard-head">

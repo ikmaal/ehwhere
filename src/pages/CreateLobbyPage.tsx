@@ -14,12 +14,10 @@ import { useAuth } from '../contexts/AuthContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { createOnlineLobby, lobbyRoomToNavigation } from '../utils/lobbyApi'
 import { generateLobbyCode, saveActiveLobby } from '../utils/lobby'
-import { AppImage } from '../components/AppImage'
 import { GAME_MODE_HINTS, GAME_MODES, type GameMode } from '../utils/gameModes'
-import { assetUrl } from '../utils/assetUrl'
 
-const lobbyArtUrl = assetUrl('create_lobby.jpg')
-const brandIconUrl = assetUrl('ehwhere_icon.jpg')
+const lobbyArtUrl = `${import.meta.env.BASE_URL}create_lobby.jpg`
+const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const ROUND_OPTIONS = [1, 2, 3, 4, 5] as const
 const TIME_OPTIONS = [1, 2, 3, 4, 5] as const
 
@@ -110,13 +108,24 @@ export function CreateLobbyPage() {
           <ArrowLeft size={20} strokeWidth={2} />
         </button>
 
-        <AppImage className="create-lobby-brand" src={brandIconUrl} alt="Eh Where?" priority />
+        <img
+          className="create-lobby-brand"
+          src={brandIconUrl}
+          alt="Eh Where?"
+          decoding="async"
+        />
 
         <h1 className="create-lobby-title">Create Lobby</h1>
         <p className="create-lobby-subtitle">Play with up to 5 players</p>
       </header>
 
-      <AppImage className="create-lobby-illustration" src={lobbyArtUrl} aria-hidden />
+      <img
+        className="create-lobby-illustration"
+        src={lobbyArtUrl}
+        alt=""
+        aria-hidden
+        decoding="async"
+      />
 
       <div className="lobby-sheet">
         <ul className="lobby-options">

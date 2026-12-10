@@ -7,8 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview",
-    "optimize:home-hero": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/compress-home-hero.ps1"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.1",
