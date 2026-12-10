@@ -198,6 +198,27 @@ export async function markMemberAbsentUntilNextRound(
   return error?.message ?? null
 }
 
+export async function updateLobbyMemberDisplayName(
+  code: string,
+  userId: string,
+  displayName: string,
+): Promise<string | null> {
+  if (!isSupabaseConfigured) return null
+
+  const trimmed = displayName.trim().slice(0, 32)
+  if (trimmed.length < 2) return 'Use at least 2 characters.'
+
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  const { error } = await supabase
+    .from('lobby_members')
+    .update({ display_name: trimmed })
+    .eq('lobby_code', normalized)
+    .eq('user_id', userId)
+
+  return error?.message ?? null
+}
+
 export async function clearMemberRejoinRound(code: string, userId: string): Promise<string | null> {
   if (!isSupabaseConfigured) return null
 
@@ -485,6 +506,11 @@ export function subscribeLobbyRoom(
     .on(
       'postgres_changes',
       { event: 'DELETE', schema: 'public', table: 'lobby_members', filter: `lobby_code=eq.${normalized}` },
+      () => refreshMembers(),
+    )
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'lobby_members', filter: `lobby_code=eq.${normalized}` },
       () => refreshMembers(),
     )
     .subscribe()

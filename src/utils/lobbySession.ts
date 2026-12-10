@@ -4,6 +4,14 @@ import { recoverAuthSession } from './authSession'
 
 const GUEST_NAME_KEY = 'ehwhere.guestDisplayName'
 
+export function persistGuestDisplayName(name: string): void {
+  try {
+    localStorage.setItem(GUEST_NAME_KEY, name)
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
 function getOrCreateGuestDisplayName(): string {
   try {
     const existing = localStorage.getItem(GUEST_NAME_KEY)?.trim()
@@ -68,4 +76,25 @@ export async function ensureLobbySession(): Promise<{ user: User | null; error: 
   }
 
   return { user: activeUser, error: null }
+}
+
+export async function updateGuestDisplayName(
+  rawName: string,
+): Promise<{ name: string | null; error: string | null }> {
+  const trimmed = rawName.trim().slice(0, 32)
+  if (trimmed.length < 2) {
+    return { name: null, error: 'Use at least 2 characters.' }
+  }
+
+  persistGuestDisplayName(trimmed)
+
+  if (!isSupabaseConfigured) {
+    return { name: trimmed, error: null }
+  }
+
+  const supabase = getSupabase()
+  const { error } = await supabase.auth.updateUser({
+    data: { display_name: trimmed },
+  })
+  return { name: trimmed, error: error?.message ?? null }
 }

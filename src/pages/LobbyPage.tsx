@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -19,7 +19,8 @@ import {
 } from '../utils/lobby'
 import { UserAvatar } from '../components/UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
-import { getAvatarUrl, getDisplayName } from '../utils/auth'
+import { getAvatarUrl, getDisplayName, isGuestUser } from '../utils/auth'
+import { updateGuestDisplayName } from '../utils/lobbySession'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
   fetchLobbyMembers,
@@ -29,6 +30,7 @@ import {
   memberParticipatesInRound,
   startOnlineGame,
   subscribeLobbyRoom,
+  updateLobbyMemberDisplayName,
   type LobbyMember,
   type LobbyRoom,
 } from '../utils/lobbyApi'
@@ -59,6 +61,9 @@ export function LobbyPage() {
   const [lobbyError, setLobbyError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [guestSessionReady, setGuestSessionReady] = useState(!isSupabaseConfigured)
+  const [guestNameEditing, setGuestNameEditing] = useState(false)
+  const [guestNameDraft, setGuestNameDraft] = useState('')
+  const [guestNameSaving, setGuestNameSaving] = useState(false)
   const launchedRef = useRef(false)
   const membersRef = useRef<LobbyMember[]>([])
   const roomRef = useRef<LobbyRoom | null>(null)
@@ -196,6 +201,42 @@ export function LobbyPage() {
     : null
   const playerCount = roster.length
   const emptySlots = Math.max(0, MAX_PLAYERS - playerCount)
+  const isGuest = Boolean(user && isGuestUser(user))
+
+  function openGuestNameEditor() {
+    if (!user) return
+    setGuestNameDraft(getDisplayName(user))
+    setGuestNameEditing(true)
+    setLobbyError(null)
+  }
+
+  async function saveGuestDisplayName(event: FormEvent) {
+    event.preventDefault()
+    if (!lobby?.code || !user || guestNameSaving) return
+
+    setGuestNameSaving(true)
+    setLobbyError(null)
+
+    const { name, error: authError } = await updateGuestDisplayName(guestNameDraft)
+    if (authError || !name) {
+      setLobbyError(authError ?? 'Could not update your name.')
+      setGuestNameSaving(false)
+      return
+    }
+
+    const memberError = await updateLobbyMemberDisplayName(lobby.code, user.id, name)
+    if (memberError) {
+      setLobbyError(memberError)
+      setGuestNameSaving(false)
+      return
+    }
+
+    const nextRoster = await fetchLobbyMembers(lobby.code)
+    setMembers(nextRoster)
+    membersRef.current = nextRoster
+    setGuestNameEditing(false)
+    setGuestNameSaving(false)
+  }
 
   async function handleStartGame() {
     if (!lobby || !isHost || starting) return
@@ -274,6 +315,53 @@ export function LobbyPage() {
           <p className="lobby-players-count">
             Players <strong>{playerCount}</strong> / {MAX_PLAYERS}
           </p>
+
+          {isGuest && onlineLobby ? (
+            <div className="lobby-guest-name">
+              {guestNameEditing ? (
+                <form
+                  className="lobby-guest-name__form"
+                  onSubmit={(e) => void saveGuestDisplayName(e)}
+                >
+                  <input
+                    className="lobby-guest-name__input"
+                    type="text"
+                    value={guestNameDraft}
+                    onChange={(event) => setGuestNameDraft(event.target.value)}
+                    maxLength={32}
+                    autoComplete="nickname"
+                    aria-label="Display name"
+                    disabled={guestNameSaving}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="lobby-guest-name__cancel"
+                    disabled={guestNameSaving}
+                    onClick={() => setGuestNameEditing(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="lobby-guest-name__save"
+                    disabled={guestNameSaving}
+                  >
+                    {guestNameSaving ? 'Saving…' : 'Save'}
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  className="lobby-guest-name__pill"
+                  onClick={openGuestNameEditor}
+                >
+                  Change display name
+                </button>
+              )}
+            </div>
+          ) : null}
+
           <ul className="lobby-players">
             {roster.map((player) => (
               <li key={player.userId} className="lobby-player">
