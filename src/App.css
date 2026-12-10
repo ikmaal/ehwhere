@@ -1997,8 +1997,8 @@
   right: 16px;
   bottom: 6px;
   height: 36px;
-  background: var(--sign-in-skyline) center bottom / contain no-repeat;
-  opacity: 0.1;
+  background: linear-gradient(180deg, transparent, rgba(30, 58, 95, 0.08));
+  border-radius: 0 0 12px 12px;
   pointer-events: none;
 }
 

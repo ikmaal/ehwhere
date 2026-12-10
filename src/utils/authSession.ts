@@ -13,8 +13,7 @@ export async function recoverAuthSession(supabase: SupabaseClient): Promise<Sess
   const accessStillValid = expiresAt > nowSec + 30
 
   if (accessStillValid) {
-    const { data: userData, error: userError } = await supabase.auth.getUser()
-    if (!userError && userData.user) return storedSession
+    return storedSession
   }
 
   const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession()

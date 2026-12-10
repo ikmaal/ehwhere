@@ -8,10 +8,12 @@ import {
   saveActiveGame,
   type GameNavigationState,
 } from '../utils/game'
+import { AppImage } from '../components/AppImage'
 import { formatRoundsLabel, formatTimeLabel } from '../utils/lobby'
+import { assetUrl } from '../utils/assetUrl'
 
-const soloHeroUrl = `${import.meta.env.BASE_URL}ehwhere_soloplay.jpg`
-const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
+const soloHeroUrl = assetUrl('ehwhere_soloplay.jpg')
+const brandIconUrl = assetUrl('ehwhere_icon.jpg')
 
 const SOLO_GAME_MODE = 'Classic'
 const SOLO_ROUNDS = 5
@@ -66,24 +68,17 @@ export function SoloPage() {
           <ArrowLeft size={20} strokeWidth={2} />
         </button>
 
-        <img
-          className="create-lobby-brand"
-          src={brandIconUrl}
-          alt="Eh Where?"
-          decoding="async"
-        />
+        <AppImage className="create-lobby-brand" src={brandIconUrl} alt="Eh Where?" priority />
 
         <h1 className="create-lobby-title">Solo Play</h1>
         <p className="create-lobby-subtitle">Get to the top of the leaderboard!</p>
       </header>
 
       {!heroMissing ? (
-        <img
+        <AppImage
           className="create-lobby-illustration solo-hero"
           src={soloHeroUrl}
-          alt=""
           aria-hidden
-          decoding="async"
           onError={() => setHeroMissing(true)}
         />
       ) : (

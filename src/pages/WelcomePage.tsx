@@ -1,16 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
+import { AppImage } from '../components/AppImage'
 import { useAuth } from '../contexts/AuthContext'
+import { usePrefetchAsset } from '../hooks/usePrefetchAsset'
 import { formatAuthError } from '../utils/auth'
+import { assetUrl } from '../utils/assetUrl'
 
-const signInHeroUrl = `${import.meta.env.BASE_URL}ehwhere_signin.jpg`
-const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
-const skylineUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
+const signInHeroUrl = assetUrl('ehwhere_signin.jpg')
+const brandIconUrl = assetUrl('ehwhere_icon.jpg')
+const homeHeroPrefetch = assetUrl('ehwhere_home_page.jpg')
 
 export function WelcomePage() {
   const navigate = useNavigate()
   const { user, loading, isConfigured, signIn, resetPassword, ensureLobbySession } = useAuth()
+  usePrefetchAsset(homeHeroPrefetch)
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -96,26 +100,20 @@ export function WelcomePage() {
 
   return (
     <div className="phone">
-      <main
-        className="screen screen--sign-in screen--welcome"
-        style={{ ['--sign-in-skyline' as string]: `url(${skylineUrl})` }}
-      >
-        <img
+      <main className="screen screen--sign-in screen--welcome">
+        <AppImage
           className="sign-in-hero sign-in-hero--welcome"
           src={signInHeroUrl}
-          alt=""
           aria-hidden
-          decoding="async"
+          priority
         />
 
         <div className="sign-in-sheet sign-in-sheet--welcome">
-          <img
+          <AppImage
             className="sign-in-sheet-icon"
             src={brandIconUrl}
-            alt=""
             aria-hidden
-            width={64}
-            decoding="async"
+            priority
           />
           <p className="sign-in-lead">Sign in or play as a guest to start exploring Singapore.</p>
 

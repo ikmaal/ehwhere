@@ -3,9 +3,11 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Users, Link2, ChevronRight, UserRound } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { isRegisteredUser } from '../utils/auth'
+import { AppImage } from '../components/AppImage'
 import { formatLobbyCodeInput, loadActiveLobby } from '../utils/lobby'
+import { assetUrl } from '../utils/assetUrl'
 
-const homeHeroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
+const homeHeroUrl = assetUrl('ehwhere_home_page.jpg')
 
 type HomeLocationState = {
   joinLobby?: boolean
@@ -39,11 +41,11 @@ export function HomePage() {
 
   return (
     <main className="screen screen--home screen--with-nav">
-      <img
+      <AppImage
         className="home-hero"
         src={homeHeroUrl}
         alt="Eh Where? — Guess the location in Singapore"
-        decoding="async"
+        priority
       />
 
       <div className="menu-list home-menu">

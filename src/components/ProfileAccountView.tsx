@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft, Pencil, Crown, MapPin, LogOut } from 'lucide-react'
+import { AppImage } from './AppImage'
 import { ProfileEditModal } from './ProfileEditModal'
 import { UserAvatar } from './UserAvatar'
+import { assetUrl } from '../utils/assetUrl'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl, getDisplayName, isGuestUser } from '../utils/auth'
-const heroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
+/** Same artwork as home; JPEG keeps the profile header fast to load. */
+const heroUrl = assetUrl('ehwhere_home_page.jpg')
 
 export function ProfileAccountView() {
   const navigate = useNavigate()
@@ -22,7 +25,7 @@ export function ProfileAccountView() {
   return (
     <main className="screen screen--profile-account screen--with-nav">
       <div className="profile-hero">
-        <img className="profile-hero__art" src={heroUrl} alt="" aria-hidden decoding="async" />
+        <AppImage className="profile-hero__art" src={heroUrl} aria-hidden />
         <header className="profile-topbar">
           <button
             type="button"
