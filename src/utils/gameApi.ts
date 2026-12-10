@@ -23,6 +23,7 @@ export type PlayerTotalScore = {
   displayName: string
   totalPoints: number
   roundPoints: number[]
+  avatarUrl?: string | null
 }
 
 export type LobbyGameSync = {
@@ -261,19 +262,23 @@ export async function fetchGameLeaderboard(code: string): Promise<PlayerTotalSco
 }
 
 export function mergeLeaderboardWithRoster(
-  members: readonly { userId: string; displayName: string }[],
+  members: readonly { userId: string; displayName: string; avatarUrl?: string | null }[],
   board: readonly PlayerTotalScore[],
 ): PlayerTotalScore[] {
   const byUser = new Map(board.map((row) => [row.userId, row]))
   return members
     .map((member) => {
       const existing = byUser.get(member.userId)
-      if (existing) return existing
+      const avatarUrl = member.avatarUrl ?? existing?.avatarUrl ?? null
+      if (existing) {
+        return { ...existing, avatarUrl }
+      }
       return {
         userId: member.userId,
         displayName: member.displayName,
         totalPoints: 0,
         roundPoints: [],
+        avatarUrl,
       }
     })
     .sort((a, b) => b.totalPoints - a.totalPoints)

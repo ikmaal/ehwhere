@@ -8,6 +8,8 @@ import { GameGuessModal } from '../components/game/GameGuessModal'
 import { RoundScoreDisplay } from '../components/game/RoundScoreDisplay'
 import type { LatLngGuess } from '../components/game/GameGuessMap'
 import { GameStreetView } from '../components/game/GameStreetView'
+import { UserAvatar } from '../components/UserAvatar'
+import { getAvatarUrl } from '../utils/auth'
 import type { SingaporeLocation } from '../data/singaporeLocations'
 import { useAuth } from '../contexts/AuthContext'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -722,11 +724,20 @@ export function GamePage() {
             <h1 className="game-finish__title">Game over</h1>
             {isMultiplayer && winner ? (
               <>
-                <p className="game-finish__winner">
-                  <Crown size={22} strokeWidth={2} />
-                  {winner.displayName} wins!
-                </p>
-                <p className="game-finish__score">{winner.totalPoints.toLocaleString()} points</p>
+                <div className="game-finish__winner-block">
+                  <div className="game-finish__winner-avatar-wrap">
+                    <UserAvatar
+                      className="game-finish__winner-avatar"
+                      avatarUrl={winner.avatarUrl}
+                      iconSize={56}
+                    />
+                    <span className="game-finish__winner-crown" aria-hidden>
+                      <Crown size={22} strokeWidth={2} fill="currentColor" />
+                    </span>
+                  </div>
+                  <p className="game-finish__winner">{winner.displayName} wins!</p>
+                  <p className="game-finish__score">{winner.totalPoints.toLocaleString()} points</p>
+                </div>
                 <ul className="game-finish__list game-finish__list--standings">
                   {leaderboard.map((player, index) => (
                     <li
@@ -744,7 +755,14 @@ export function GamePage() {
               </>
             ) : (
               <>
-                <p className="game-finish__score">{totalScore.toLocaleString()} points</p>
+                <div className="game-finish__winner-block">
+                  <UserAvatar
+                    className="game-finish__winner-avatar"
+                    avatarUrl={user ? getAvatarUrl(user) : null}
+                    iconSize={56}
+                  />
+                  <p className="game-finish__score">{totalScore.toLocaleString()} points</p>
+                </div>
                 <ul className="game-finish__list">
                   {results.map((result, index) => (
                     <li key={result.location.id}>

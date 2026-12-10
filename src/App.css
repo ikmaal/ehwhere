@@ -3264,23 +3264,63 @@
   color: #5c6370;
 }
 
-.game-finish__winner {
-  display: inline-flex;
+.game-finish__winner-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.game-finish__winner-avatar-wrap {
+  position: relative;
+  margin-bottom: 14px;
+}
+
+.game-finish__winner-avatar {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 5px solid #ffffff;
+  box-shadow:
+    0 0 0 3px #e8b923,
+    0 12px 32px rgba(30, 58, 95, 0.18);
+  background: #ffffff;
+}
+
+.game-finish__winner-avatar.user-avatar-icon {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  font-size: 18px;
+  color: #6b7280;
+  background: #f4f5f7;
+}
+
+.game-finish__winner-crown {
+  position: absolute;
+  right: -4px;
+  bottom: 4px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #ffd54a;
+  color: #5c4a0f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.game-finish__winner {
+  margin: 0 0 6px;
+  font-size: 20px;
   font-weight: 800;
   color: #1a1c1f;
 }
 
-.game-finish__winner svg {
-  color: #e8b923;
-}
-
 .game-finish__score {
-  margin: 0 0 20px;
+  margin: 0;
   font-size: 34px;
   font-weight: 800;
   color: #1e3a5f;
