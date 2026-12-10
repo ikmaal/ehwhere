@@ -65,7 +65,7 @@ Add repository secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` so the d
 
 From a lobby, **Start Game** opens `/game` with your rounds and timer settings.
 
-- **Guess map** — light OpenStreetMap/CARTO map locked to Singapore bounds.
+- **Guess map** — CARTO Voyager basemap locked to Singapore bounds.
 - **Locations** — curated coordinates across Singapore (`src/data/singaporeLocations.ts`).
 - **Scoring** — GeoGuessr-style distance scoring (up to 5,000 points per round).
 

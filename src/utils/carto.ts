@@ -1,6 +1,6 @@
-/** CARTO Positron (light) raster tiles — key required since 2025. */
-const CARTO_LIGHT_RASTER =
-  'https://{s}.basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}{r}.png'
+/** CARTO Voyager raster tiles — API key required since 2025. */
+const CARTO_VOYAGER_RASTER =
+  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
 
 function readCartoKey(): string | undefined {
   const names = [
@@ -20,8 +20,8 @@ export function isCartoConfigured(): boolean {
 
 export function getCartoLightTileUrl(): string {
   const key = readCartoKey()
-  if (!key) return CARTO_LIGHT_RASTER
-  return `${CARTO_LIGHT_RASTER}?key=${encodeURIComponent(key)}`
+  if (!key) return CARTO_VOYAGER_RASTER
+  return `${CARTO_VOYAGER_RASTER}?key=${encodeURIComponent(key)}`
 }
 
 export const CARTO_TILE_ATTRIBUTION =
