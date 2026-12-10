@@ -241,7 +241,19 @@ export async function leaveOnlineLobby(code: string, userId: string): Promise<st
   if (!room) return null
 
   if (room.status === 'playing' && room.gamePhase !== 'finished') {
-    return markMemberAbsentUntilNextRound(normalized, userId)
+    const supabase = getSupabase()
+    const { data: submitted } = await supabase
+      .from('lobby_round_guesses')
+      .select('user_id')
+      .eq('lobby_code', normalized)
+      .eq('round_index', room.currentRound)
+      .eq('user_id', userId)
+      .maybeSingle()
+
+    if (!submitted) {
+      return markMemberAbsentUntilNextRound(normalized, userId)
+    }
+    return null
   }
 
   const supabase = getSupabase()

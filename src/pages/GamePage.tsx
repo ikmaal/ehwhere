@@ -18,12 +18,15 @@ import {
   allLobbyMembersSubmitted,
   colorForPlayer,
   fetchGameLeaderboard,
+  fetchLobbyGameSync,
+  fetchPlayerLobbyGuesses,
   fetchRoundGuesses,
   mergeLeaderboardWithRoster,
   mergeRoundReveal,
   rosterUserIds,
   subscribeLobbyGame,
   submitRoundGuess,
+  type PlayerRoundGuess,
   type PlayerTotalScore,
 } from '../utils/gameApi'
 import {
@@ -55,6 +58,26 @@ type RoundResult = {
   basePoints: number
   speedBonus: number
   comment: string
+}
+
+function buildRoundResultFromSubmission(
+  location: SingaporeLocation,
+  row: PlayerRoundGuess,
+): RoundResult {
+  const distanceM =
+    row.distanceM ??
+    (row.guess
+      ? distanceMeters(location.lat, location.lng, row.guess.lat, row.guess.lng)
+      : Number.POSITIVE_INFINITY)
+  return {
+    location,
+    guess: row.guess,
+    distanceM,
+    points: row.points,
+    basePoints: row.points,
+    speedBonus: 0,
+    comment: roundScoreComment(row.points, { hadGuess: Boolean(row.guess) }),
+  }
 }
 
 function useGameConfig(): GameNavigationState | null {
@@ -127,6 +150,75 @@ export function GamePage() {
     if (!isMultiplayer || !config?.code) return
     void ensureLobbySession()
   }, [config?.code, ensureLobbySession, isMultiplayer])
+
+  useEffect(() => {
+    if (!isMultiplayer || !config?.code || !user || roundLocations.length === 0) return
+
+    let cancelled = false
+
+    void (async () => {
+      const sync = await fetchLobbyGameSync(config.code!)
+      if (cancelled || !sync) return
+
+      setHostId(sync.hostId)
+
+      if (sync.gamePhase === 'finished') {
+        void fetchGameLeaderboard(config.code!).then((board) => {
+          void fetchLobbyMembers(config.code!).then((members) => {
+            if (cancelled) return
+            setLeaderboard(mergeLeaderboardWithRoster(members, board))
+            setPhase('finished')
+            setGuessModalOpen(false)
+          })
+        })
+        return
+      }
+
+      const submissions = await fetchPlayerLobbyGuesses(config.code!, user.id)
+      if (cancelled) return
+
+      const activeRound = sync.currentRound
+      roundIndexRef.current = activeRound
+      setRoundIndex(activeRound)
+
+      const pastResults: RoundResult[] = []
+      let score = 0
+      for (const row of submissions) {
+        if (row.roundIndex >= activeRound) continue
+        const location = roundLocations[row.roundIndex]
+        if (!location) continue
+        pastResults.push(buildRoundResultFromSubmission(location, row))
+        score += row.points
+      }
+      setResults(pastResults)
+      setTotalScore(score)
+
+      const currentSubmission = submissions.find((row) => row.roundIndex === activeRound)
+      const currentLocationForRound = roundLocations[activeRound]
+      if (currentSubmission && currentLocationForRound) {
+        roundEndingRef.current = true
+        setRoundResult(buildRoundResultFromSubmission(currentLocationForRound, currentSubmission))
+        setGuess(currentSubmission.guess)
+        setTimeLeft(0)
+        setPhase('result')
+        setGuessModalOpen(false)
+        void fetchRoundGuesses(config.code!, activeRound).then((rows) => {
+          if (!cancelled) setRoundGuesses(rows)
+        })
+        return
+      }
+
+      roundEndingRef.current = false
+      setRoundResult(null)
+      setGuess(null)
+      setPhase('playing')
+      setTimeLeft((config?.timeMinutes ?? 3) * 60)
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [config?.code, config?.timeMinutes, isMultiplayer, roundLocations, user?.id])
 
   useEffect(() => {
     if (!isMultiplayer || !config?.code) return
@@ -410,8 +502,11 @@ export function GamePage() {
       return
     }
 
-    if (isMultiplayer && config?.code && user) {
+    if (isMultiplayer && config?.code && user && phase === 'playing') {
       void markMemberAbsentUntilNextRound(config.code, user.id)
+    }
+
+    if (isMultiplayer && config?.code && user) {
       clearActiveGame()
       saveActiveLobby({
         code: config.code,

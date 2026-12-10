@@ -71,6 +71,39 @@ export async function submitRoundGuess(
   return error?.message ?? null
 }
 
+export type PlayerRoundGuess = {
+  roundIndex: number
+  guess: LatLngGuess | null
+  points: number
+  distanceM: number | null
+}
+
+export async function fetchPlayerLobbyGuesses(
+  code: string,
+  userId: string,
+): Promise<PlayerRoundGuess[]> {
+  if (!isSupabaseConfigured) return []
+  const supabase = getSupabase()
+  const lobbyCode = normalizeLobbyCode(code)
+  const { data, error } = await supabase
+    .from('lobby_round_guesses')
+    .select('round_index, guess_lat, guess_lng, points, distance_m')
+    .eq('lobby_code', lobbyCode)
+    .eq('user_id', userId)
+    .order('round_index', { ascending: true })
+
+  if (error || !data) return []
+  return data.map((row) => ({
+    roundIndex: row.round_index as number,
+    guess:
+      row.guess_lat != null && row.guess_lng != null
+        ? { lat: row.guess_lat as number, lng: row.guess_lng as number }
+        : null,
+    points: (row.points as number) ?? 0,
+    distanceM: (row.distance_m as number | null) ?? null,
+  }))
+}
+
 export async function fetchRoundGuesses(
   code: string,
   roundIndex: number,
