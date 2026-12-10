@@ -1,4 +1,5 @@
 import { getSupabase } from '../lib/supabase'
+import { isAllowedExternalAvatarUrl } from './avatarUrl'
 
 const AVATAR_BUCKET = 'avatars'
 export const MAX_AVATAR_MB = 10
@@ -15,6 +16,7 @@ export async function saveUserProfile(
   userId: string,
   displayName: string,
   avatarFile?: File | null,
+  avatarUrlFromPicker?: string | null,
 ): Promise<{ error: string | null }> {
   const trimmedName = displayName.trim()
   if (trimmedName.length < 2) {
@@ -24,7 +26,15 @@ export async function saveUserProfile(
   const supabase = getSupabase()
   let avatarUrl: string | undefined
 
-  if (avatarFile) {
+  if (typeof avatarUrlFromPicker === 'string' && avatarUrlFromPicker.trim()) {
+    const picked = avatarUrlFromPicker.trim()
+    if (!isAllowedExternalAvatarUrl(picked)) {
+      return { error: 'That GIF link is not allowed. Pick one from the list.' }
+    }
+    avatarUrl = picked.includes('?')
+      ? `${picked}&v=${Date.now()}`
+      : `${picked}?v=${Date.now()}`
+  } else if (avatarFile) {
     if (!ALLOWED_AVATAR_TYPES.has(avatarFile.type)) {
       return { error: 'Use a JPG, PNG, or WebP image.' }
     }

@@ -17,6 +17,7 @@ Sign up / sign in use [Supabase Auth](https://supabase.com/docs/guides/auth). Th
 | --- | --- |
 | `VITE_SUPABASE_URL` | Project URL (Settings → API) |
 | `VITE_SUPABASE_ANON_KEY` | `anon` / public key |
+| `VITE_GIPHY_API_KEY` | Optional — [GIPHY API](https://developers.giphy.com/) beta key for searchable GIF avatars on Profile → Edit (free tier, ~100 requests/hour) |
 
 Create `.env.local` in the project root:
 
