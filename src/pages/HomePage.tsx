@@ -4,14 +4,9 @@ import { Users, Link2, ChevronRight, UserRound } from 'lucide-react'
 import { ResumeGameModal } from '../components/ResumeGameModal'
 import { useAuth } from '../contexts/AuthContext'
 import { isRegisteredUser } from '../utils/auth'
-import { lobbyToGameState, saveActiveGame } from '../utils/game'
 import { isSupabaseConfigured } from '../lib/supabase'
-import {
-  formatLobbyCodeInput,
-  loadActiveLobby,
-  saveActiveLobby,
-  type LobbyNavigationState,
-} from '../utils/lobby'
+import { formatLobbyCodeInput, loadActiveLobby, type LobbyNavigationState } from '../utils/lobby'
+import { persistInProgressGame } from '../utils/rejoinGame'
 import { fetchInProgressLobbyGame, fetchLobbyRoom } from '../utils/lobbyApi'
 import {
   dismissResumeGamePrompt,
@@ -121,12 +116,7 @@ export function HomePage() {
 
     await ensureLobbySession()
 
-    saveActiveLobby(resumeOffer.lobby)
-    const gameState = {
-      ...lobbyToGameState(resumeOffer.lobby),
-      locationIds: resumeOffer.locationIds,
-    }
-    saveActiveGame(gameState)
+    const gameState = persistInProgressGame(resumeOffer)
     setResumeBusy(false)
     navigate('/game', { state: gameState })
   }

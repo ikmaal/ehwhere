@@ -800,6 +800,13 @@ export type InProgressLobbyGame = {
   locationIds: string[]
 }
 
+export type InProgressLobbyGameListing = InProgressLobbyGame & {
+  hostDisplayName: string
+  gameMode: string
+  currentRound: number
+  totalRounds: number
+}
+
 /** Returns lobby details when the user is in an active multiplayer round (not lobby/rematch idle). */
 export async function fetchInProgressLobbyGame(
   userId: string,
@@ -825,4 +832,66 @@ export async function fetchInProgressLobbyGame(
     lobby: lobbyRoomToNavigation(room),
     locationIds: room.locationIds,
   }
+}
+
+export async function fetchInProgressLobbyGamesForUser(
+  userId: string,
+): Promise<InProgressLobbyGameListing[]> {
+  if (!isSupabaseConfigured) return []
+
+  const supabase = getSupabase()
+  const { data: memberRows } = await supabase
+    .from('lobby_members')
+    .select('lobby_code')
+    .eq('user_id', userId)
+
+  const codes = [
+    ...new Set((memberRows ?? []).map((row) => row.lobby_code as string)),
+  ]
+  if (codes.length === 0) return []
+
+  const { data: lobbyRows } = await supabase
+    .from('lobbies')
+    .select(
+      'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase, current_round_started_at, started_at, created_at',
+    )
+    .in('code', codes)
+    .eq('status', 'playing')
+    .eq('game_phase', 'playing')
+    .order('created_at', { ascending: false })
+
+  const activeRows = (lobbyRows ?? []).filter(
+    (row) => Array.isArray(row.location_ids) && row.location_ids.length > 0,
+  )
+  if (activeRows.length === 0) return []
+
+  const activeCodes = activeRows.map((row) => row.code as string)
+  const { data: rosterRows } = await supabase
+    .from('lobby_members')
+    .select('lobby_code, user_id, display_name')
+    .in('lobby_code', activeCodes)
+
+  const listings: InProgressLobbyGameListing[] = activeRows.map((row) => {
+    const code = row.code as string
+    const hostId = row.host_id as string
+    const hostMember = (rosterRows ?? []).find(
+      (member) => member.lobby_code === code && member.user_id === hostId,
+    )
+    const hostDisplayName =
+      typeof hostMember?.display_name === 'string'
+        ? hostMember.display_name.trim() || 'Host'
+        : 'Host'
+    const room = rowToRoom(row as LobbyRow)
+
+    return {
+      lobby: lobbyRoomToNavigation(room),
+      locationIds: row.location_ids as string[],
+      hostDisplayName,
+      gameMode: row.game_mode as string,
+      currentRound: typeof row.current_round === 'number' ? row.current_round : 0,
+      totalRounds: row.rounds as number,
+    }
+  })
+
+  return listings
 }
