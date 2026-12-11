@@ -19,6 +19,8 @@ export type LobbyMember = {
   rejoinFromRound: number | null
   /** True when the player is on the lobby screen (not still in the game UI). */
   inLobby: boolean
+  /** True after the player taps I'm Ready (resets when a new game starts or they re-enter the lobby). */
+  isReady: boolean
 }
 
 export type LobbyRoom = LobbyNavigationState & {
@@ -52,6 +54,7 @@ type LobbyMemberRow = {
   is_host: boolean
   rejoin_from_round: number | null
   in_lobby: boolean
+  is_ready: boolean
 }
 
 function memberPayload(user: User) {
@@ -87,6 +90,7 @@ function rowToMember(row: LobbyMemberRow): LobbyMember {
     rejoinFromRound:
       typeof row.rejoin_from_round === 'number' ? row.rejoin_from_round : null,
     inLobby: row.in_lobby !== false,
+    isReady: row.is_ready === true,
   }
 }
 
@@ -128,6 +132,17 @@ export function allLobbyMembersInLobby(members: readonly Pick<LobbyMember, 'inLo
   return active.length > 0 && active.every((member) => member.inLobby)
 }
 
+export function allActiveLobbyMembersReady(
+  members: readonly LobbyMember[],
+  hostId?: string | null,
+): boolean {
+  const active = activeLobbyMembers(members).filter((member) =>
+    hostId ? member.userId !== hostId : !member.isHost,
+  )
+  if (active.length === 0) return true
+  return active.every((member) => member.isReady)
+}
+
 export async function setLobbyMemberInLobby(
   code: string,
   userId: string,
@@ -137,9 +152,30 @@ export async function setLobbyMemberInLobby(
 
   const supabase = getSupabase()
   const normalized = normalizeLobbyCode(code)
+  const patch: { in_lobby: boolean; is_ready?: boolean } = { in_lobby: inLobby }
+  if (inLobby) patch.is_ready = false
+
   const { error } = await supabase
     .from('lobby_members')
-    .update({ in_lobby: inLobby })
+    .update(patch)
+    .eq('lobby_code', normalized)
+    .eq('user_id', userId)
+
+  return error?.message ?? null
+}
+
+export async function setLobbyMemberReady(
+  code: string,
+  userId: string,
+  isReady: boolean,
+): Promise<string | null> {
+  if (!isSupabaseConfigured) return null
+
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  const { error } = await supabase
+    .from('lobby_members')
+    .update({ is_ready: isReady })
     .eq('lobby_code', normalized)
     .eq('user_id', userId)
 
@@ -451,7 +487,7 @@ export async function fetchLobbyMembers(code: string): Promise<LobbyMember[]> {
   const normalized = normalizeLobbyCode(code)
   const { data, error } = await supabase
     .from('lobby_members')
-    .select('user_id, display_name, avatar_url, is_host, rejoin_from_round, in_lobby')
+    .select('user_id, display_name, avatar_url, is_host, rejoin_from_round, in_lobby, is_ready')
     .eq('lobby_code', normalized)
     .order('is_host', { ascending: false })
     .order('joined_at', { ascending: true })
@@ -572,7 +608,7 @@ export async function joinOnlineLobby(
     if (room.status === 'waiting' && me && !me.inLobby) {
       const { error } = await supabase
         .from('lobby_members')
-        .update({ in_lobby: true })
+        .update({ in_lobby: true, is_ready: false })
         .eq('lobby_code', code)
         .eq('user_id', user.id)
       if (error) {
@@ -616,8 +652,10 @@ export async function startOnlineGame(
 
   const members = await fetchLobbyMembers(normalized)
 
+  const inLobbyMembers = activeLobbyMembers(members)
+
   if (canStartFresh) {
-    if (activeLobbyMembers(members).length < 1) {
+    if (inLobbyMembers.length < 1) {
       return 'Need at least one player in the lobby.'
     }
   } else {
@@ -628,6 +666,15 @@ export async function startOnlineGame(
         ? '1 player is still in the last game. Everyone must return to the lobby first.'
         : `${notReturned.length} players are still in the last game. Everyone must return to the lobby first.`
     }
+  }
+
+  if (!allActiveLobbyMembersReady(members, room.hostId)) {
+    const notReadyCount = inLobbyMembers.filter(
+      (member) => member.userId !== room.hostId && !member.isReady,
+    ).length
+    return notReadyCount === 1
+      ? '1 player is not ready yet.'
+      : `${notReadyCount} players are not ready yet.`
   }
 
   const { error: clearError } = await supabase
@@ -641,6 +688,12 @@ export async function startOnlineGame(
     .update({ rejoin_from_round: null })
     .eq('lobby_code', normalized)
   if (resetRejoinError) return resetRejoinError.message
+
+  const { error: resetReadyError } = await supabase
+    .from('lobby_members')
+    .update({ is_ready: false })
+    .eq('lobby_code', normalized)
+  if (resetReadyError) return resetReadyError.message
 
   let update = supabase
     .from('lobbies')

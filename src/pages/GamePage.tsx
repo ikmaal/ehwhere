@@ -653,6 +653,7 @@ export function GamePage() {
 
         <GameGuessModal
           key={`round-map-${roundIndex}`}
+          mapViewPersistenceKey={`round-${roundIndex}`}
           open={guessModalOpen && phase !== 'finished'}
           countdownSeconds={guessMapOpen && showFinalCountdown ? timeLeft : null}
           guess={phase === 'result' ? (roundResult?.guess ?? null) : guess}

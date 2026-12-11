@@ -41,6 +41,7 @@ type GameGuessModalProps = {
   hostWaitingLabel?: string
   waitingForOthers?: boolean
   waitingForOthersLabel?: string
+  mapViewPersistenceKey?: string
 }
 
 export function GameGuessModal({
@@ -71,6 +72,7 @@ export function GameGuessModal({
   hostWaitingLabel = 'Waiting for all players to finish this round…',
   waitingForOthers = false,
   waitingForOthersLabel = 'Waiting for everyone to finish this round…',
+  mapViewPersistenceKey,
 }: GameGuessModalProps) {
   const [mapReady, setMapReady] = useState(false)
 
@@ -170,6 +172,7 @@ export function GameGuessModal({
               onGuess={onGuess}
               interactive={!readOnly}
               layoutKey={readOnly ? 'reveal' : 'guess'}
+              viewPersistenceKey={readOnly ? undefined : mapViewPersistenceKey}
             />
           ) : null}
           {readOnly && actual ? (

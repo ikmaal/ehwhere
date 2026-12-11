@@ -5,6 +5,7 @@ import {
   SINGAPORE_MAP_CENTER,
 } from '../../data/singaporeLocations'
 import { CARTO_TILE_ATTRIBUTION, getCartoLightTileUrl } from '../../utils/carto'
+import { getSavedGuessMapView, setSavedGuessMapView } from '../../utils/guessMapViewState'
 
 export type LatLngGuess = { lat: number; lng: number }
 
@@ -47,6 +48,29 @@ const ACTUAL_MARKER_STYLE: L.CircleMarkerOptions = {
   weight: 3,
 }
 
+const REVEAL_LINE_STYLE: L.PolylineOptions = {
+  weight: 2,
+  dashArray: '6 8',
+  opacity: 0.9,
+}
+
+function revealLine(
+  map: L.Map,
+  from: LatLngGuess,
+  to: LatLngGuess,
+  color: string,
+): L.Polyline {
+  const line = L.polyline(
+    [
+      [from.lat, from.lng],
+      [to.lat, to.lng],
+    ],
+    { ...REVEAL_LINE_STYLE, color },
+  ).addTo(map)
+  line.bringToBack()
+  return line
+}
+
 type GameGuessMapProps = {
   guess: LatLngGuess | null
   guessAvatarUrl?: string | null
@@ -56,6 +80,8 @@ type GameGuessMapProps = {
   onGuess: (guess: LatLngGuess) => void
   interactive: boolean
   layoutKey?: string
+  /** When set, map center/zoom are restored after the modal closes and reopens. */
+  viewPersistenceKey?: string
 }
 
 export function GameGuessMap({
@@ -67,13 +93,14 @@ export function GameGuessMap({
   onGuess,
   interactive,
   layoutKey,
+  viewPersistenceKey,
 }: GameGuessMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const guessMarkerRef = useRef<L.Marker | null>(null)
   const playerMarkersRef = useRef<L.Marker[]>([])
   const actualMarkerRef = useRef<L.CircleMarker | null>(null)
-  const lineRef = useRef<L.Polyline | null>(null)
+  const revealLinesRef = useRef<L.Polyline[]>([])
   const onGuessRef = useRef(onGuess)
   const interactiveRef = useRef(interactive)
   const revealBoundsFittedRef = useRef(false)
@@ -100,23 +127,44 @@ export function GameGuessMap({
       maxZoom: 20,
     }).addTo(map)
 
-    map.fitBounds(SINGAPORE_MAP_BOUNDS, { padding: [12, 12] })
     map.setMaxBounds(SINGAPORE_MAP_BOUNDS)
+
+    const persistView = () => {
+      if (!viewPersistenceKey) return
+      const center = map.getCenter()
+      setSavedGuessMapView(viewPersistenceKey, {
+        lat: center.lat,
+        lng: center.lng,
+        zoom: map.getZoom(),
+      })
+    }
+
+    const savedView = viewPersistenceKey ? getSavedGuessMapView(viewPersistenceKey) : undefined
+    if (savedView) {
+      map.setView([savedView.lat, savedView.lng], savedView.zoom, { animate: false })
+    } else {
+      map.fitBounds(SINGAPORE_MAP_BOUNDS, { padding: [12, 12] })
+    }
 
     map.on('click', (event) => {
       if (!interactiveRef.current) return
       onGuessRef.current({ lat: event.latlng.lat, lng: event.latlng.lng })
     })
+    map.on('moveend', persistView)
+    map.on('zoomend', persistView)
 
     mapRef.current = map
 
     return () => {
+      persistView()
+      map.off('moveend', persistView)
+      map.off('zoomend', persistView)
       map.remove()
       mapRef.current = null
       guessMarkerRef.current = null
       playerMarkersRef.current = []
       actualMarkerRef.current = null
-      lineRef.current = null
+      revealLinesRef.current = []
     }
   }, [])
 
@@ -151,10 +199,10 @@ export function GameGuessMap({
       actualMarkerRef.current.remove()
       actualMarkerRef.current = null
     }
-    if (lineRef.current) {
-      lineRef.current.remove()
-      lineRef.current = null
+    for (const line of revealLinesRef.current) {
+      line.remove()
     }
+    revealLinesRef.current = []
 
     const revealMode = playerPins.length > 0
 
@@ -179,22 +227,23 @@ export function GameGuessMap({
     }
 
     if (actual) {
+      if (revealMode) {
+        for (const pin of playerPins) {
+          revealLinesRef.current.push(
+            revealLine(map, pin.guess, actual, pin.color),
+          )
+        }
+      } else if (guess) {
+        revealLinesRef.current.push(
+          revealLine(map, guess, actual, guessPinColor),
+        )
+      }
+
       actualMarkerRef.current = L.circleMarker(
         [actual.lat, actual.lng],
         ACTUAL_MARKER_STYLE,
       ).addTo(map)
       actualMarkerRef.current.bringToFront()
-
-      if (!revealMode && guess) {
-        lineRef.current = L.polyline(
-          [
-            [guess.lat, guess.lng],
-            [actual.lat, actual.lng],
-          ],
-          { color: '#9aa0aa', weight: 2, dashArray: '6 8' },
-        ).addTo(map)
-        lineRef.current.bringToBack()
-      }
 
       if (!revealBoundsFittedRef.current) {
         const boundsPoints: L.LatLngExpression[] = [[actual.lat, actual.lng]]

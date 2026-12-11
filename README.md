@@ -54,6 +54,8 @@ If the join list keeps showing old empty lobbies after hosts leave, run [`supaba
 
 For **leave mid-game and rejoin next round**, run [`supabase/lobby-member-rejoin.sql`](./supabase/lobby-member-rejoin.sql) once in the SQL Editor.
 
+For **I'm Ready** in the lobby before start/rematch, run [`supabase/lobby-member-ready.sql`](./supabase/lobby-member-ready.sql) once in the SQL Editor.
+
 For **synced round timers when players rejoin**, run [`supabase/lobby-round-timer.sql`](./supabase/lobby-round-timer.sql) once in the SQL Editor.
 
 For **blocking rematch until everyone returns to the lobby**, run [`supabase/lobby-member-in-lobby.sql`](./supabase/lobby-member-in-lobby.sql) once in the SQL Editor.

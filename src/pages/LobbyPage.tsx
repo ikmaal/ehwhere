@@ -24,6 +24,7 @@ import { updateGuestDisplayName } from '../utils/lobbySession'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
   activeLobbyMembers,
+  allActiveLobbyMembersReady,
   fetchLobbyMembers,
   fetchLobbyParticipantUserIds,
   fetchLobbyRoom,
@@ -32,6 +33,7 @@ import {
   leaveOnlineLobby,
   memberParticipatesInRound,
   setLobbyMemberInLobby,
+  setLobbyMemberReady,
   startOnlineGame,
   subscribeLobbyRoom,
   updateLobbyMemberDisplayName,
@@ -68,6 +70,8 @@ export function LobbyPage() {
   const [members, setMembers] = useState<LobbyMember[]>([])
   const [lobbyError, setLobbyError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
+  const [readySubmitting, setReadySubmitting] = useState(false)
+  const [localReady, setLocalReady] = useState(false)
   const [guestSessionReady, setGuestSessionReady] = useState(!isSupabaseConfigured)
   const [guestNameEditing, setGuestNameEditing] = useState(false)
   const [guestNameDraft, setGuestNameDraft] = useState('')
@@ -162,6 +166,7 @@ export function LobbyPage() {
 
   useEffect(() => {
     launchedRef.current = false
+    setLocalReady(false)
   }, [lobby?.code, user?.id])
 
   const tryEnterSharedGame = useCallback(
@@ -346,6 +351,7 @@ export function LobbyPage() {
           isHost: room ? user.id === room.hostId : !onlineLobby,
           rejoinFromRound: null,
           inLobby: true,
+          isReady: localReady,
         },
       ]
     : []
@@ -355,7 +361,24 @@ export function LobbyPage() {
       ? activeLobbyMembers(members)
       : fallbackPlayers
     : fallbackPlayers
+
   const myRosterEntry = user ? roster.find((member) => member.userId === user.id) : undefined
+
+  const awaitingReadyUp =
+    !onlineLobby ||
+    room?.status === 'waiting' ||
+    (room?.status === 'playing' && room.gamePhase === 'finished')
+
+  const hostUserId = room?.hostId ?? (isHost ? user?.id : null)
+  const everyoneReady = onlineLobby
+    ? allActiveLobbyMembersReady(roster, hostUserId)
+    : true
+  const myIsReady = onlineLobby
+    ? Boolean(myRosterEntry?.isReady)
+    : localReady
+  const notReadyCount = roster.filter(
+    (player) => player.userId !== hostUserId && !player.isReady,
+  ).length
   const waitingRejoinRound =
     onlineLobby &&
     room?.status === 'playing' &&
@@ -423,8 +446,37 @@ export function LobbyPage() {
     }
   }
 
+  async function handleSetReady() {
+    if (!lobby || !user || myIsReady || readySubmitting || isHost) return
+    if (!awaitingReadyUp) return
+
+    if (!onlineLobby) {
+      setLocalReady(true)
+      return
+    }
+
+    setReadySubmitting(true)
+    setLobbyError(null)
+    const error = await setLobbyMemberReady(lobby.code, user.id, true)
+    setReadySubmitting(false)
+    if (error) {
+      if (error.toLowerCase().includes('is_ready')) {
+        setLobbyError(
+          'Ready-up requires a one-time Supabase update. Run supabase/lobby-member-ready.sql in the SQL Editor.',
+        )
+      } else {
+        setLobbyError(error)
+      }
+      return
+    }
+    const nextRoster = await fetchLobbyMembers(lobby.code)
+    setMembers(nextRoster)
+    membersRef.current = nextRoster
+  }
+
   async function handleStartGame() {
     if (!lobby || !isHost || starting) return
+    if (awaitingReadyUp && !everyoneReady) return
 
     const locationIds = await locationIdsForRoundsAsync(rounds)
     launchedRef.current = false
@@ -543,6 +595,17 @@ export function LobbyPage() {
                   ) : null}
                 </div>
                 <span className="lobby-player__name">{player.displayName}</span>
+                {awaitingReadyUp ? (
+                  <span
+                    className={
+                      player.userId === hostUserId || player.isReady
+                        ? 'lobby-player__ready lobby-player__ready--on'
+                        : 'lobby-player__ready lobby-player__ready--off'
+                    }
+                  >
+                    {player.userId === hostUserId || player.isReady ? 'Ready' : 'Not ready'}
+                  </span>
+                ) : null}
               </li>
             ))}
             {Array.from({ length: emptySlots }, (_, index) => (
@@ -628,6 +691,14 @@ export function LobbyPage() {
           </p>
         ) : null}
 
+        {awaitingReadyUp && isHost && onlineLobby && playersStillInGame.length === 0 && !everyoneReady ? (
+          <p className="sign-in-banner sign-in-banner--info lobby-room-waiting">
+            {notReadyCount === 1
+              ? 'Waiting for 1 player to ready up.'
+              : `Waiting for ${notReadyCount} players to ready up.`}
+          </p>
+        ) : null}
+
         <section className="lobby-settings-card" aria-label="Lobby settings">
           <div className="lobby-settings-card__head">
             <Settings size={18} strokeWidth={2} />
@@ -681,6 +752,21 @@ export function LobbyPage() {
           </button>
         </form>
 
+        {awaitingReadyUp && user && !isHost && !myIsReady ? (
+          <button
+            type="button"
+            className="lobby-ready"
+            disabled={readySubmitting || authLoading || (isSupabaseConfigured && !guestSessionReady)}
+            onClick={() => void handleSetReady()}
+          >
+            {readySubmitting ? 'Updating…' : "I'm Ready"}
+          </button>
+        ) : null}
+
+        {awaitingReadyUp && user && !isHost && myIsReady ? (
+          <p className="lobby-ready-status">You&apos;re ready — waiting for the host to start.</p>
+        ) : null}
+
         {isHost ? (
           <button
             type="button"
@@ -690,7 +776,8 @@ export function LobbyPage() {
               authLoading ||
               (isSupabaseConfigured && !guestSessionReady) ||
               Boolean(onlineLobby && !room) ||
-              Boolean(onlineLobby && playersStillInGame.length > 0)
+              Boolean(onlineLobby && playersStillInGame.length > 0) ||
+              Boolean(awaitingReadyUp && !everyoneReady)
             }
             onClick={() => void handleStartGame()}
           >
