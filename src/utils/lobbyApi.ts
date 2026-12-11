@@ -794,3 +794,35 @@ export function lobbyRoomToNavigation(room: LobbyRoom): LobbyNavigationState {
     timeMinutes: room.timeMinutes,
   }
 }
+
+export type InProgressLobbyGame = {
+  lobby: LobbyNavigationState
+  locationIds: string[]
+}
+
+/** Returns lobby details when the user is in an active multiplayer round (not lobby/rematch idle). */
+export async function fetchInProgressLobbyGame(
+  userId: string,
+  rawCode: string,
+): Promise<InProgressLobbyGame | null> {
+  if (!isSupabaseConfigured) return null
+
+  const code = normalizeLobbyCode(rawCode)
+  if (!isValidLobbyCode(code)) return null
+
+  const room = await fetchLobbyRoom(code)
+  if (!room || room.status !== 'playing' || room.gamePhase !== 'playing') {
+    return null
+  }
+  if (!room.locationIds?.length) return null
+
+  const members = await fetchLobbyMembers(code)
+  if (!members.some((member) => member.userId === userId)) {
+    return null
+  }
+
+  return {
+    lobby: lobbyRoomToNavigation(room),
+    locationIds: room.locationIds,
+  }
+}

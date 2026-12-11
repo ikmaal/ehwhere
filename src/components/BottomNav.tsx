@@ -1,20 +1,12 @@
-import { useMemo } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { Home, Trophy, User } from 'lucide-react'
-import { loadActiveLobby } from '../utils/lobby'
 
 export function BottomNav() {
-  const location = useLocation()
-  const homePath = useMemo(() => {
-    void location.pathname
-    return loadActiveLobby() ? '/lobby' : '/home'
-  }, [location.pathname])
-
   return (
     <nav className="bottom-nav" aria-label="Main">
       <NavLink
-        to={homePath}
-        end={homePath === '/home'}
+        to="/home"
+        end
         aria-label="Home"
         className={({ isActive }) =>
           `bottom-nav__item${isActive ? ' bottom-nav__item--active' : ''}`

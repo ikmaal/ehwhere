@@ -1,9 +1,22 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Users, Link2, ChevronRight, UserRound } from 'lucide-react'
+import { ResumeGameModal } from '../components/ResumeGameModal'
 import { useAuth } from '../contexts/AuthContext'
 import { isRegisteredUser } from '../utils/auth'
-import { formatLobbyCodeInput, loadActiveLobby } from '../utils/lobby'
+import { lobbyToGameState, saveActiveGame } from '../utils/game'
+import { isSupabaseConfigured } from '../lib/supabase'
+import {
+  formatLobbyCodeInput,
+  loadActiveLobby,
+  saveActiveLobby,
+  type LobbyNavigationState,
+} from '../utils/lobby'
+import { fetchInProgressLobbyGame, fetchLobbyRoom } from '../utils/lobbyApi'
+import {
+  dismissResumeGamePrompt,
+  isResumeGameDismissed,
+} from '../utils/resumeGamePrompt'
 
 const homeHeroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 
@@ -14,90 +27,200 @@ type HomeLocationState = {
   stayOnHome?: boolean
 }
 
+type HomeGate =
+  | { status: 'loading' }
+  | { status: 'ready' }
+  | { status: 'redirect-lobby'; lobby: LobbyNavigationState }
+
 export function HomePage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user } = useAuth()
+  const { user, ensureLobbySession } = useAuth()
 
   const state = location.state as HomeLocationState | null
-  const activeLobby = state?.joinLobby || state?.stayOnHome ? null : loadActiveLobby()
+
+  const [gate, setGate] = useState<HomeGate>({ status: 'loading' })
+  const [resumeOffer, setResumeOffer] = useState<{
+    lobby: LobbyNavigationState
+    locationIds: string[]
+  } | null>(null)
+  const [resumeBusy, setResumeBusy] = useState(false)
 
   useEffect(() => {
-    const state = location.state as HomeLocationState | null
-    if (!state?.joinLobby) return
+    const joinLobby = state?.joinLobby
+    if (!joinLobby) return
 
-    const joinCode = state.joinCode ? formatLobbyCodeInput(state.joinCode) : undefined
+    const joinCode = state?.joinCode ? formatLobbyCodeInput(state.joinCode) : undefined
     navigate(joinCode ? `/join-lobby?code=${encodeURIComponent(joinCode)}` : '/join-lobby', {
       replace: true,
       state: joinCode ? { joinCode } : null,
     })
-  }, [location.state, navigate])
+  }, [navigate, state?.joinCode, state?.joinLobby])
 
-  if (activeLobby) {
-    return <Navigate to="/lobby" replace state={activeLobby} />
+  useEffect(() => {
+    let cancelled = false
+
+    async function resolveEntry() {
+      if (state?.joinLobby) return
+
+      if (state?.stayOnHome) {
+        setGate({ status: 'ready' })
+        return
+      }
+
+      const stored = loadActiveLobby()
+      if (!stored || !user || !isSupabaseConfigured) {
+        setGate({ status: 'ready' })
+        return
+      }
+
+      const room = await fetchLobbyRoom(stored.code)
+      if (cancelled) return
+
+      if (!room) {
+        setGate({ status: 'ready' })
+        return
+      }
+
+      const inProgress = await fetchInProgressLobbyGame(user.id, stored.code)
+      if (cancelled) return
+
+      if (inProgress && !isResumeGameDismissed(stored.code)) {
+        setResumeOffer(inProgress)
+        setGate({ status: 'ready' })
+        return
+      }
+
+      const shouldReturnToLobby =
+        room.status === 'waiting' ||
+        (room.status === 'playing' && room.gamePhase === 'finished')
+
+      if (shouldReturnToLobby) {
+        setGate({ status: 'redirect-lobby', lobby: stored })
+        return
+      }
+
+      setGate({ status: 'ready' })
+    }
+
+    void resolveEntry()
+
+    return () => {
+      cancelled = true
+    }
+  }, [state?.joinLobby, state?.stayOnHome, user?.id])
+
+  async function handleRejoinGame() {
+    if (!resumeOffer || resumeBusy) return
+
+    setResumeBusy(true)
+    if (!user) {
+      setResumeBusy(false)
+      return
+    }
+
+    await ensureLobbySession()
+
+    saveActiveLobby(resumeOffer.lobby)
+    const gameState = {
+      ...lobbyToGameState(resumeOffer.lobby),
+      locationIds: resumeOffer.locationIds,
+    }
+    saveActiveGame(gameState)
+    setResumeBusy(false)
+    navigate('/game', { state: gameState })
+  }
+
+  function handleDismissResume() {
+    if (resumeOffer) {
+      dismissResumeGamePrompt(resumeOffer.lobby.code)
+    }
+    setResumeOffer(null)
+  }
+
+  if (gate.status === 'loading') {
+    return (
+      <main className="screen screen--home screen--with-nav screen--home-loading">
+        <p className="home-loading-text" role="status">
+          Loading…
+        </p>
+      </main>
+    )
+  }
+
+  if (gate.status === 'redirect-lobby') {
+    return <Navigate to="/lobby" replace state={gate.lobby} />
   }
 
   return (
-    <main className="screen screen--home screen--with-nav">
-      <img
-        className="home-hero"
-        src={homeHeroUrl}
-        alt="Eh Where? — Guess the location in Singapore"
-        decoding="async"
-      />
+      <main className="screen screen--home screen--with-nav">
+        <img
+          className="home-hero"
+          src={homeHeroUrl}
+          alt="Eh Where? — Guess the location in Singapore"
+          decoding="async"
+        />
 
-      <div className="menu-list home-menu">
-        <button
-          type="button"
-          className="menu-card menu-card--home"
-          onClick={() => {
-            if (!isRegisteredUser(user)) {
-              navigate('/profile/sign-up', { state: { from: '/solo' } })
-              return
-            }
-            navigate('/solo')
-          }}
-        >
-          <span className="menu-card__icon menu-card__icon--mint">
-            <UserRound size={22} strokeWidth={2} />
-          </span>
-          <span className="menu-card__body">
-            <p className="menu-card__title">Solo Play</p>
-            <p className="menu-card__desc">Get to the top of the leaderboard!</p>
-          </span>
-          <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
-        </button>
+        <div className="menu-list home-menu">
+          <button
+            type="button"
+            className="menu-card menu-card--home"
+            onClick={() => {
+              if (!isRegisteredUser(user)) {
+                navigate('/profile/sign-up', { state: { from: '/solo' } })
+                return
+              }
+              navigate('/solo')
+            }}
+          >
+            <span className="menu-card__icon menu-card__icon--mint">
+              <UserRound size={22} strokeWidth={2} />
+            </span>
+            <span className="menu-card__body">
+              <p className="menu-card__title">Solo Play</p>
+              <p className="menu-card__desc">Get to the top of the leaderboard!</p>
+            </span>
+            <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
+          </button>
 
-        <button
-          type="button"
-          className="menu-card menu-card--home"
-          onClick={() => navigate('/create-lobby')}
-        >
-          <span className="menu-card__icon menu-card__icon--mint">
-            <Users size={22} strokeWidth={2} />
-          </span>
-          <span className="menu-card__body">
-            <p className="menu-card__title">Create Lobby</p>
-            <p className="menu-card__desc">Play with up to 5 friends</p>
-          </span>
-          <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
-        </button>
+          <button
+            type="button"
+            className="menu-card menu-card--home"
+            onClick={() => navigate('/create-lobby')}
+          >
+            <span className="menu-card__icon menu-card__icon--mint">
+              <Users size={22} strokeWidth={2} />
+            </span>
+            <span className="menu-card__body">
+              <p className="menu-card__title">Create Lobby</p>
+              <p className="menu-card__desc">Play with up to 5 friends</p>
+            </span>
+            <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
+          </button>
 
-        <button
-          type="button"
-          className="menu-card menu-card--home"
-          onClick={() => navigate('/join-lobby')}
-        >
-          <span className="menu-card__icon menu-card__icon--mint">
-            <Link2 size={20} strokeWidth={2} />
-          </span>
-          <span className="menu-card__body">
-            <p className="menu-card__title">Join Game</p>
-            <p className="menu-card__desc">Browse lobbies or enter a code</p>
-          </span>
-          <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
-        </button>
-      </div>
-    </main>
+          <button
+            type="button"
+            className="menu-card menu-card--home"
+            onClick={() => navigate('/join-lobby')}
+          >
+            <span className="menu-card__icon menu-card__icon--mint">
+              <Link2 size={20} strokeWidth={2} />
+            </span>
+            <span className="menu-card__body">
+              <p className="menu-card__title">Join Game</p>
+              <p className="menu-card__desc">Browse lobbies or enter a code</p>
+            </span>
+            <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
+          </button>
+        </div>
+
+        <ResumeGameModal
+          open={resumeOffer != null}
+          lobbyCode={resumeOffer?.lobby.code ?? ''}
+          busy={resumeBusy}
+          onRejoin={() => void handleRejoinGame()}
+          onDismiss={handleDismissResume}
+        />
+      </main>
   )
 }

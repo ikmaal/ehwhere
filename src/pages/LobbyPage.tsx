@@ -446,18 +446,19 @@ export function LobbyPage() {
     }
   }
 
-  async function handleSetReady() {
-    if (!lobby || !user || myIsReady || readySubmitting || isHost) return
+  async function handleSetReady(nextReady: boolean) {
+    if (!lobby || !user || readySubmitting || isHost) return
     if (!awaitingReadyUp) return
+    if (myIsReady === nextReady) return
 
     if (!onlineLobby) {
-      setLocalReady(true)
+      setLocalReady(nextReady)
       return
     }
 
     setReadySubmitting(true)
     setLobbyError(null)
-    const error = await setLobbyMemberReady(lobby.code, user.id, true)
+    const error = await setLobbyMemberReady(lobby.code, user.id, nextReady)
     setReadySubmitting(false)
     if (error) {
       if (error.toLowerCase().includes('is_ready')) {
@@ -692,10 +693,10 @@ export function LobbyPage() {
         ) : null}
 
         {awaitingReadyUp && isHost && onlineLobby && playersStillInGame.length === 0 && !everyoneReady ? (
-          <p className="sign-in-banner sign-in-banner--info lobby-room-waiting">
+          <p className="lobby-ready-wait">
             {notReadyCount === 1
-              ? 'Waiting for 1 player to ready up.'
-              : `Waiting for ${notReadyCount} players to ready up.`}
+              ? 'Waiting for 1 player'
+              : `Waiting for ${notReadyCount} players`}
           </p>
         ) : null}
 
@@ -757,14 +758,24 @@ export function LobbyPage() {
             type="button"
             className="lobby-ready"
             disabled={readySubmitting || authLoading || (isSupabaseConfigured && !guestSessionReady)}
-            onClick={() => void handleSetReady()}
+            onClick={() => void handleSetReady(true)}
           >
             {readySubmitting ? 'Updating…' : "I'm Ready"}
           </button>
         ) : null}
 
         {awaitingReadyUp && user && !isHost && myIsReady ? (
-          <p className="lobby-ready-status">You&apos;re ready — waiting for the host to start.</p>
+          <>
+            <p className="lobby-ready-status">You&apos;re ready — waiting for the host to start.</p>
+            <button
+              type="button"
+              className="lobby-ready lobby-ready--cancel"
+              disabled={readySubmitting || authLoading || (isSupabaseConfigured && !guestSessionReady)}
+              onClick={() => void handleSetReady(false)}
+            >
+              {readySubmitting ? 'Updating…' : 'Not Ready'}
+            </button>
+          </>
         ) : null}
 
         {isHost ? (
