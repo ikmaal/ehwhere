@@ -216,6 +216,40 @@ export type JoinableLobby = LobbyNavigationState & {
 /** Lobbies older than this are hidden from the public join list. */
 const JOINABLE_LOBBY_MAX_AGE_MS = 3 * 60 * 60 * 1000
 
+const LIVE_GAME_POST_ROUND_GRACE_MS = 20 * 60 * 1000
+const LIVE_GAME_BETWEEN_ROUND_MS = 8 * 60 * 1000
+
+/** True when a lobby row still looks like a match someone could rejoin (not an abandoned stale row). */
+export function isLiveMultiplayerGame(
+  room: Pick<
+    LobbyRoom,
+    | 'status'
+    | 'gamePhase'
+    | 'locationIds'
+    | 'currentRound'
+    | 'rounds'
+    | 'timeMinutes'
+    | 'gameStartedAt'
+  >,
+): boolean {
+  if (room.status !== 'playing' || room.gamePhase !== 'playing') return false
+  if (!room.locationIds?.length) return false
+  if (room.currentRound >= room.rounds) return false
+
+  const startedMs = room.gameStartedAt ? Date.parse(room.gameStartedAt) : Number.NaN
+  if (!Number.isFinite(startedMs)) return false
+
+  const elapsedMs = Date.now() - startedMs
+  if (elapsedMs > JOINABLE_LOBBY_MAX_AGE_MS) return false
+
+  const roundMs = Math.max(1, room.timeMinutes) * 60 * 1000
+  const betweenRoundsMs = Math.max(0, room.rounds - 1) * LIVE_GAME_BETWEEN_ROUND_MS
+  const maxPlayMs = room.rounds * roundMs + betweenRoundsMs + LIVE_GAME_POST_ROUND_GRACE_MS
+  if (elapsedMs > maxPlayMs) return false
+
+  return true
+}
+
 function lobbyRowToJoinable(
   row: {
     code: string
@@ -818,10 +852,9 @@ export async function fetchInProgressLobbyGame(
   if (!isValidLobbyCode(code)) return null
 
   const room = await fetchLobbyRoom(code)
-  if (!room || room.status !== 'playing' || room.gamePhase !== 'playing') {
+  if (!room || !isLiveMultiplayerGame(room)) {
     return null
   }
-  if (!room.locationIds?.length) return null
 
   const members = await fetchLobbyMembers(code)
   if (!members.some((member) => member.userId === userId)) {
@@ -830,7 +863,7 @@ export async function fetchInProgressLobbyGame(
 
   return {
     lobby: lobbyRoomToNavigation(room),
-    locationIds: room.locationIds,
+    locationIds: room.locationIds!,
   }
 }
 
@@ -850,6 +883,8 @@ export async function fetchInProgressLobbyGamesForUser(
   ]
   if (codes.length === 0) return []
 
+  const minStartedAt = new Date(Date.now() - JOINABLE_LOBBY_MAX_AGE_MS).toISOString()
+
   const { data: lobbyRows } = await supabase
     .from('lobbies')
     .select(
@@ -858,11 +893,14 @@ export async function fetchInProgressLobbyGamesForUser(
     .in('code', codes)
     .eq('status', 'playing')
     .eq('game_phase', 'playing')
-    .order('created_at', { ascending: false })
+    .not('started_at', 'is', null)
+    .gte('started_at', minStartedAt)
+    .order('started_at', { ascending: false })
 
-  const activeRows = (lobbyRows ?? []).filter(
-    (row) => Array.isArray(row.location_ids) && row.location_ids.length > 0,
-  )
+  const activeRows = (lobbyRows ?? []).filter((row) => {
+    const room = rowToRoom(row as LobbyRow)
+    return isLiveMultiplayerGame(room)
+  })
   if (activeRows.length === 0) return []
 
   const activeCodes = activeRows.map((row) => row.code as string)
