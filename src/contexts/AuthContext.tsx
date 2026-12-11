@@ -10,6 +10,7 @@ import {
 import type { Session, User } from '@supabase/supabase-js'
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
 import { recoverAuthSession, refreshSessionOnAppVisible } from '../utils/authSession'
+import { authRedirectUrl } from '../utils/authRedirect'
 import { ensureLobbySession as ensureLobbySessionUtil } from '../utils/lobbySession'
 
 type AuthContextValue = {
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email,
       password,
       options: {
+        emailRedirectTo: authRedirectUrl('home'),
         data: {
           display_name: trimmedName,
         },
@@ -113,8 +115,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured) {
       return { error: 'Supabase is not configured on this build.' }
     }
-    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}home`
-    const { error } = await getSupabase().auth.resetPasswordForEmail(email, { redirectTo })
+    const { error } = await getSupabase().auth.resetPasswordForEmail(email, {
+      redirectTo: authRedirectUrl('home'),
+    })
     return { error: error?.message ?? null }
   }, [])
 

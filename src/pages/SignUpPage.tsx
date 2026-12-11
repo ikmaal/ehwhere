@@ -4,8 +4,7 @@ import { User, Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { formatAuthError } from '../utils/auth'
 
-const signInHeroUrl = `${import.meta.env.BASE_URL}sign_in_hero.jpg`
-const skylineUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
+const signUpHeroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 
 type SignUpLocationState = {
   from?: string
@@ -63,19 +62,16 @@ export function SignUpPage() {
 
   return (
     <div className="phone">
-      <main
-        className="screen screen--sign-in screen--sign-up"
-        style={{ ['--sign-in-skyline' as string]: `url(${skylineUrl})` }}
-      >
-      <img
-        className="sign-in-hero sign-in-hero--compact"
-        src={signInHeroUrl}
-        alt=""
-        aria-hidden
-        decoding="async"
-      />
+      <main className="screen screen--sign-in screen--sign-up screen--welcome">
+        <img
+          className="home-hero sign-up-hero"
+          src={signUpHeroUrl}
+          alt=""
+          aria-hidden
+          decoding="async"
+        />
 
-      <div className="sign-in-sheet sign-in-sheet--signup">
+        <div className="sign-in-sheet sign-in-sheet--signup sign-in-sheet--welcome">
         <h1 className="sign-in-title">Sign Up</h1>
 
         {!isConfigured ? (
