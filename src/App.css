@@ -1288,37 +1288,6 @@
   text-align: center;
 }
 
-.join-lobby-list-section--rejoin {
-  margin-bottom: 16px;
-}
-
-.join-lobby-card--rejoin {
-  border-color: #cfe8d6;
-  background: #f4fbf6;
-}
-
-.join-lobby-card--rejoin:active:not(:disabled) {
-  background: #eaf6ee;
-  border-color: #b8ddc3;
-}
-
-.join-lobby-card__live {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #1e3a5f;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #ffffff;
-}
-
-.join-lobby-card__action--rejoin {
-  color: #166534;
-}
-
 .join-lobby-list-section {
   flex: 1 1 auto;
   min-height: 0;

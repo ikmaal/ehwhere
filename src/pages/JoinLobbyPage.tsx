@@ -13,9 +13,7 @@ import {
 } from '../utils/lobby'
 import {
   fetchInProgressLobbyGame,
-  fetchInProgressLobbyGamesForUser,
   fetchJoinableLobbies,
-  type InProgressLobbyGameListing,
   type JoinableLobby,
 } from '../utils/lobbyApi'
 import { persistInProgressGame } from '../utils/rejoinGame'
@@ -47,7 +45,6 @@ export function JoinLobbyPage() {
   const [busy, setBusy] = useState(false)
   const [joiningCode, setJoiningCode] = useState<string | null>(null)
   const [lobbies, setLobbies] = useState<JoinableLobby[]>([])
-  const [inProgressGames, setInProgressGames] = useState<InProgressLobbyGameListing[]>([])
   const [listLoading, setListLoading] = useState(isSupabaseConfigured)
   const [refreshSpinning, setRefreshSpinning] = useState(false)
   const refreshInFlightRef = useRef(false)
@@ -82,18 +79,13 @@ export function JoinLobbyPage() {
   const loadLobbies = useCallback(async () => {
     if (!online) {
       setLobbies([])
-      setInProgressGames([])
       setListLoading(false)
       return
     }
-    const [next, inProgress] = await Promise.all([
-      fetchJoinableLobbies(),
-      user?.id ? fetchInProgressLobbyGamesForUser(user.id) : Promise.resolve([]),
-    ])
+    const next = await fetchJoinableLobbies()
     setLobbies(next)
-    setInProgressGames(inProgress)
     setListLoading(false)
-  }, [online, user?.id])
+  }, [online])
 
   const handleRefreshLobbies = useCallback(async () => {
     if (!online || busy || refreshInFlightRef.current) return
@@ -167,38 +159,6 @@ export function JoinLobbyPage() {
     }
 
     navigate('/lobby', { state: lobby })
-  }
-
-  async function handleRejoinGame(entry: InProgressLobbyGameListing) {
-    if (busy) return
-
-    setBusy(true)
-    setJoiningCode(entry.lobby.code)
-    setError(null)
-
-    let activeUser = user
-    if (!activeUser) {
-      const { user: sessionUser, error: sessionError } = await ensureLobbySession()
-      if (sessionError || !sessionUser) {
-        setError(sessionError ?? 'Could not rejoin right now. Try again.')
-        setBusy(false)
-        setJoiningCode(null)
-        return
-      }
-      activeUser = sessionUser
-    }
-
-    const verified = await fetchInProgressLobbyGame(activeUser.id, entry.lobby.code)
-    setBusy(false)
-    setJoiningCode(null)
-
-    if (!verified) {
-      setError('This game is no longer in progress.')
-      void loadLobbies()
-      return
-    }
-
-    navigate('/game', { state: persistInProgressGame(verified) })
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -296,52 +256,6 @@ export function JoinLobbyPage() {
       </section>
 
       {online ? (
-        <>
-          {inProgressGames.length > 0 ? (
-            <section
-              className="join-lobby-list-section join-lobby-list-section--rejoin"
-              aria-label="Games in progress"
-            >
-              <h2 className="join-lobby-list-section__title">Games in progress</h2>
-              <ul className="join-lobby-list">
-                {inProgressGames.map((game) => {
-                  const isRejoining =
-                    busy && joiningCode === normalizeLobbyCode(game.lobby.code)
-                  const roundLabel = `Round ${game.currentRound + 1} of ${game.totalRounds}`
-                  return (
-                    <li key={game.lobby.code}>
-                      <button
-                        type="button"
-                        className="join-lobby-card join-lobby-card--rejoin"
-                        onClick={() => void handleRejoinGame(game)}
-                        disabled={busy}
-                      >
-                        <span className="join-lobby-card__main">
-                          <span className="join-lobby-card__code">{game.lobby.code}</span>
-                          <span className="join-lobby-card__meta">
-                            {game.gameMode} · {roundLabel}
-                          </span>
-                          <span className="join-lobby-card__host">
-                            Host: {game.hostDisplayName}
-                          </span>
-                        </span>
-                        <span className="join-lobby-card__aside">
-                          <span className="join-lobby-card__live">Live</span>
-                          <span className="join-lobby-card__action join-lobby-card__action--rejoin">
-                            {isRejoining ? 'Rejoining…' : 'Rejoin game'}
-                            {!isRejoining ? (
-                              <ChevronRight size={18} strokeWidth={2} aria-hidden />
-                            ) : null}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          ) : null}
-
         <section className="join-lobby-list-section" aria-labelledby={listId}>
           <h2 id={listId} className="join-lobby-list-section__title">
             Open lobbies
@@ -394,7 +308,6 @@ export function JoinLobbyPage() {
             </ul>
           )}
         </section>
-        </>
       ) : null}
     </main>
   )
