@@ -179,6 +179,14 @@ export function disableStreetViewMotionTracking(panorama: StreetViewPanoramaMoti
   }
 }
 
+/** Maps may re-enable motion tracking asynchronously after a new pano loads (often round 2+). */
+export function scheduleStreetViewMotionDisabled(panorama: StreetViewPanoramaMotionApi | null) {
+  if (!panorama) return
+  for (const delayMs of [0, 50, 200, 800, 2_000]) {
+    window.setTimeout(() => disableStreetViewMotionTracking(panorama), delayMs)
+  }
+}
+
 /** Re-apply after pano swaps; Google sometimes restores motion UI on mobile. */
 export function bindStreetViewMotionDisabled(panorama: unknown) {
   const maps = mapsApi()
@@ -189,10 +197,13 @@ export function bindStreetViewMotionDisabled(panorama: unknown) {
 
   const listeners = [
     maps.event.addListener(panorama, 'pano_changed', () => {
-      disableStreetViewMotionTracking(target)
+      scheduleStreetViewMotionDisabled(target)
     }),
     maps.event.addListener(panorama, 'position_changed', () => {
-      disableStreetViewMotionTracking(target)
+      scheduleStreetViewMotionDisabled(target)
+    }),
+    maps.event.addListener(panorama, 'status_changed', () => {
+      scheduleStreetViewMotionDisabled(target)
     }),
   ]
 

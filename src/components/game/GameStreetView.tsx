@@ -6,6 +6,7 @@ import {
   bindStreetViewMotionDisabled,
   disableStreetViewMotionTracking,
   findNearestStreetViewPano,
+  scheduleStreetViewMotionDisabled,
   snapToStreetViewMetadata,
   triggerStreetViewResize,
   waitForStreetViewPanoramaReady,
@@ -29,9 +30,37 @@ function streetViewHeading(location: SingaporeLocation, viewVariant: number): nu
   return (location.heading + jitter + 360) % 360
 }
 
+const streetViewPanoramaOptions = {
+  zoom: 1,
+  addressControl: false,
+  fullscreenControl: false,
+  disableDefaultUI: true,
+  zoomControl: true,
+  panControl: true,
+  linksControl: true,
+  clickToGo: true,
+  enableCloseButton: false,
+  showRoadLabels: false,
+  ...STREET_VIEW_DISABLE_MOTION_OPTIONS,
+} as const
+
 export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProps) {
   const panoRef = useRef<HTMLDivElement>(null)
+  const panoramaRef = useRef<InstanceType<typeof google.maps.StreetViewPanorama> | null>(null)
+  const motionUnbindRef = useRef<(() => void) | null>(null)
+  const resizeObserverRef = useRef<ResizeObserver | null>(null)
   const [mode, setMode] = useState<ViewMode>(mapsApiKey ? 'loading' : 'aerial')
+
+  useEffect(() => {
+    return () => {
+      motionUnbindRef.current?.()
+      motionUnbindRef.current = null
+      resizeObserverRef.current?.disconnect()
+      resizeObserverRef.current = null
+      panoramaRef.current = null
+      panoRef.current?.replaceChildren()
+    }
+  }, [])
 
   useEffect(() => {
     if (!mapsApiKey) {
@@ -40,11 +69,6 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
     }
 
     let cancelled = false
-    let resizeObserver: ResizeObserver | null = null
-    let unbindMotionGuard: (() => void) | null = null
-    let panorama: InstanceType<typeof google.maps.StreetViewPanorama> | null = null
-
-    setMode('loading')
 
     void (async () => {
       try {
@@ -54,24 +78,31 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
           return
         }
 
-        const heading = streetViewHeading(location, viewVariant)
-        panorama = new google.maps.StreetViewPanorama(panoRef.current, {
-          position: { lat: location.lat, lng: location.lng },
-          pov: { heading, pitch: 0 },
-          zoom: 1,
-          addressControl: false,
-          fullscreenControl: false,
-          ...STREET_VIEW_DISABLE_MOTION_OPTIONS,
-          linksControl: true,
-          panControl: true,
-          zoomControl: true,
-          clickToGo: true,
-          enableCloseButton: false,
-          showRoadLabels: false,
-        })
-        disableStreetViewMotionTracking(panorama)
-        unbindMotionGuard = bindStreetViewMotionDisabled(panorama)
+        let panorama = panoramaRef.current
+        if (!panorama) {
+          panorama = new google.maps.StreetViewPanorama(panoRef.current, {
+            position: { lat: location.lat, lng: location.lng },
+            pov: { heading: streetViewHeading(location, viewVariant), pitch: 0 },
+            ...streetViewPanoramaOptions,
+          })
+          panoramaRef.current = panorama
+          disableStreetViewMotionTracking(panorama)
+          motionUnbindRef.current = bindStreetViewMotionDisabled(panorama)
 
+          if (typeof ResizeObserver !== 'undefined') {
+            resizeObserverRef.current = new ResizeObserver(() => {
+              const active = panoramaRef.current
+              if (active) triggerStreetViewResize(active)
+            })
+            resizeObserverRef.current.observe(panoRef.current)
+          }
+        } else {
+          disableStreetViewMotionTracking(panorama)
+        }
+
+        setMode('loading')
+
+        const heading = streetViewHeading(location, viewVariant)
         const service = new google.maps.StreetViewService()
         let snap = await findNearestStreetViewPano(service, location.lat, location.lng)
 
@@ -91,7 +122,7 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
         panorama.setPano(snap.pano)
         panorama.setPosition({ lat: snap.lat, lng: snap.lng })
         panorama.setPov({ heading, pitch: 0 })
-        disableStreetViewMotionTracking(panorama)
+        scheduleStreetViewMotionDisabled(panorama)
 
         const ready = await waitForStreetViewPanoramaReady(panorama)
         if (cancelled) return
@@ -100,21 +131,20 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
           return
         }
 
+        scheduleStreetViewMotionDisabled(panorama)
         setMode('street')
         window.requestAnimationFrame(() => {
-          if (cancelled || !panorama) return
-          triggerStreetViewResize(panorama)
+          const active = panoramaRef.current
+          if (cancelled || !active) return
+          triggerStreetViewResize(active)
           window.setTimeout(() => {
-            if (!cancelled && panorama) triggerStreetViewResize(panorama)
+            const later = panoramaRef.current
+            if (!cancelled && later) {
+              triggerStreetViewResize(later)
+              scheduleStreetViewMotionDisabled(later)
+            }
           }, 300)
         })
-
-        if (panoRef.current && typeof ResizeObserver !== 'undefined') {
-          resizeObserver = new ResizeObserver(() => {
-            if (panorama) triggerStreetViewResize(panorama)
-          })
-          resizeObserver.observe(panoRef.current)
-        }
       } catch {
         if (!cancelled) setMode('aerial')
       }
@@ -122,10 +152,6 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
 
     return () => {
       cancelled = true
-      resizeObserver?.disconnect()
-      unbindMotionGuard?.()
-      unbindMotionGuard = null
-      panorama = null
     }
   }, [location.lat, location.lng, location.id, location.heading, viewVariant])
 
