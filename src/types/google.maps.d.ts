@@ -19,6 +19,8 @@ declare global {
         setPano: (pano: string) => void
         setPosition: (latLng: unknown) => void
         setPov: (pov: { heading: number; pitch: number }) => void
+        setMotionTracking: (enabled: boolean) => void
+        setOptions: (options: Record<string, unknown>) => void
         getStatus: () => string
       }
       StreetViewService: new () => {

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { SingaporeLocation } from '../../data/singaporeLocations'
 import { loadGoogleMapsScript } from '../../utils/googleMaps'
 import {
+  STREET_VIEW_DISABLE_MOTION_OPTIONS,
+  bindStreetViewMotionDisabled,
+  disableStreetViewMotionTracking,
   findNearestStreetViewPano,
   snapToStreetViewMetadata,
   triggerStreetViewResize,
@@ -38,6 +41,7 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
 
     let cancelled = false
     let resizeObserver: ResizeObserver | null = null
+    let unbindMotionGuard: (() => void) | null = null
     let panorama: InstanceType<typeof google.maps.StreetViewPanorama> | null = null
 
     setMode('loading')
@@ -57,8 +61,7 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
           zoom: 1,
           addressControl: false,
           fullscreenControl: false,
-          motionTracking: false,
-          motionTrackingControl: false,
+          ...STREET_VIEW_DISABLE_MOTION_OPTIONS,
           linksControl: true,
           panControl: true,
           zoomControl: true,
@@ -66,6 +69,8 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
           enableCloseButton: false,
           showRoadLabels: false,
         })
+        disableStreetViewMotionTracking(panorama)
+        unbindMotionGuard = bindStreetViewMotionDisabled(panorama)
 
         const service = new google.maps.StreetViewService()
         let snap = await findNearestStreetViewPano(service, location.lat, location.lng)
@@ -86,6 +91,7 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
         panorama.setPano(snap.pano)
         panorama.setPosition({ lat: snap.lat, lng: snap.lng })
         panorama.setPov({ heading, pitch: 0 })
+        disableStreetViewMotionTracking(panorama)
 
         const ready = await waitForStreetViewPanoramaReady(panorama)
         if (cancelled) return
@@ -117,6 +123,8 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
     return () => {
       cancelled = true
       resizeObserver?.disconnect()
+      unbindMotionGuard?.()
+      unbindMotionGuard = null
       panorama = null
     }
   }, [location.lat, location.lng, location.id, location.heading, viewVariant])

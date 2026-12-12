@@ -3143,6 +3143,15 @@
   z-index: 2;
 }
 
+/* Hide Street View motion-tracking control so taps cannot trigger iOS orientation permission. */
+.game-street__pano button[aria-label*='motion tracking' i],
+.game-street__pano button[title*='motion tracking' i],
+.game-street__pano button[aria-label*='device orientation' i],
+.game-street__pano button[title*='device orientation' i] {
+  display: none !important;
+  pointer-events: none !important;
+}
+
 .game-street__pano--hidden {
   visibility: hidden;
   pointer-events: none;

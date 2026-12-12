@@ -157,3 +157,46 @@ export function triggerStreetViewResize(panorama: unknown) {
     // ignore
   }
 }
+
+/** Street View defaults to motion tracking on mobile; keep both off to avoid iOS motion/orientation prompts. */
+export const STREET_VIEW_DISABLE_MOTION_OPTIONS = {
+  motionTracking: false,
+  motionTrackingControl: false,
+} as const
+
+type StreetViewPanoramaMotionApi = {
+  setMotionTracking?: (enabled: boolean) => void
+  setOptions?: (options: Record<string, unknown>) => void
+}
+
+export function disableStreetViewMotionTracking(panorama: StreetViewPanoramaMotionApi | null) {
+  if (!panorama) return
+  try {
+    panorama.setMotionTracking?.(false)
+    panorama.setOptions?.({ ...STREET_VIEW_DISABLE_MOTION_OPTIONS })
+  } catch {
+    // ignore — older Maps builds may omit these methods
+  }
+}
+
+/** Re-apply after pano swaps; Google sometimes restores motion UI on mobile. */
+export function bindStreetViewMotionDisabled(panorama: unknown) {
+  const maps = mapsApi()
+  if (!maps?.event || !panorama) return () => {}
+
+  const target = panorama as StreetViewPanoramaMotionApi
+  disableStreetViewMotionTracking(target)
+
+  const listeners = [
+    maps.event.addListener(panorama, 'pano_changed', () => {
+      disableStreetViewMotionTracking(target)
+    }),
+    maps.event.addListener(panorama, 'position_changed', () => {
+      disableStreetViewMotionTracking(target)
+    }),
+  ]
+
+  return () => {
+    for (const listener of listeners) listener.remove()
+  }
+}
