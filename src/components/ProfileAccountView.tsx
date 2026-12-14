@@ -71,7 +71,7 @@ export function ProfileAccountView() {
         {guest ? null : (
           <>
             <ProfileStatsSection userId={user.id} refreshKey={profileVersion} />
-            <ProfileAchievementsSection userId={user.id} refreshKey={profileVersion} />
+            <ProfileAchievementsSection user={user} refreshKey={profileVersion} />
           </>
         )}
 

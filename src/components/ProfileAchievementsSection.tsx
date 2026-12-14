@@ -5,19 +5,21 @@ import {
   getUnlockedAchievementIds,
   type AchievementDefinition,
 } from '../data/achievements'
+import type { User } from '@supabase/supabase-js'
 import { fetchSoloProfileStats, type SoloProfileStats } from '../utils/profileStatsApi'
 
 const EMPTY_SOLO: SoloProfileStats = { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0 }
 
 type ProfileAchievementsSectionProps = {
-  userId: string
+  user: User
   refreshKey?: number
 }
 
 export function ProfileAchievementsSection({
-  userId,
+  user,
   refreshKey = 0,
 }: ProfileAchievementsSectionProps) {
+  const userId = user.id
   const [loading, setLoading] = useState(true)
   const [solo, setSolo] = useState<SoloProfileStats>(EMPTY_SOLO)
   const [focusedAchievement, setFocusedAchievement] =
@@ -37,8 +39,10 @@ export function ProfileAchievementsSection({
     }
   }, [userId, refreshKey])
 
-  const unlockedIds = loading ? new Set<string>() : getUnlockedAchievementIds(solo)
-  const earnedCount = ACHIEVEMENTS.filter((item) => unlockedIds.has(item.id)).length
+  const unlockedIds = getUnlockedAchievementIds(loading ? EMPTY_SOLO : solo, user)
+  const isEarned = (achievementId: string) =>
+    unlockedIds.has(achievementId) && (!loading || achievementId === 'day-1')
+  const earnedCount = ACHIEVEMENTS.filter((item) => isEarned(item.id)).length
 
   return (
     <section className="profile-achievements" aria-label="Achievements">
@@ -51,7 +55,7 @@ export function ProfileAchievementsSection({
 
       <ul className="profile-achievements__grid">
         {ACHIEVEMENTS.map((achievement) => {
-          const earned = !loading && unlockedIds.has(achievement.id)
+          const earned = isEarned(achievement.id)
           return (
             <li key={achievement.id}>
               <button
@@ -85,7 +89,7 @@ export function ProfileAchievementsSection({
       {focusedAchievement ? (
         <AchievementBadgeModal
           achievement={focusedAchievement}
-          earned={!loading && unlockedIds.has(focusedAchievement.id)}
+          earned={isEarned(focusedAchievement.id)}
           onClose={() => setFocusedAchievement(null)}
         />
       ) : null}
