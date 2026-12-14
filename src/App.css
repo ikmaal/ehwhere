@@ -2574,6 +2574,74 @@
   color: #e8b923;
 }
 
+.profile-stats-section {
+  width: 100%;
+  max-width: 320px;
+  margin-top: 22px;
+}
+
+.profile-stats-toggle {
+  display: flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f0f2f5;
+  gap: 4px;
+}
+
+.profile-stats-toggle__btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.profile-stats-toggle__btn--active {
+  background: #ffffff;
+  color: #1a1c1f;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.profile-stats-panel {
+  margin-top: 12px;
+  padding: 4px 2px 0;
+}
+
+.profile-stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.profile-stats-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.profile-stats-row__label {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.profile-stats-row__value {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e3a5f;
+  font-variant-numeric: tabular-nums;
+}
+
 .profile-badge {
   display: inline-flex;
   align-items: center;
