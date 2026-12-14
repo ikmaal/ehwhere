@@ -60,3 +60,23 @@ export async function submitSoloLeaderboardScore(
 
   return { bestScore: typeof data === 'number' ? data : null, error: null }
 }
+
+/** Solo leaderboard #1 when the row has a positive best score. */
+export async function fetchSoloLeaderboardFirstPlaceUserId(): Promise<string | null> {
+  if (!isSupabaseConfigured) return null
+
+  const supabase = getSupabase()
+  const { data, error } = await supabase
+    .from('solo_leaderboard')
+    .select('user_id, best_score')
+    .order('best_score', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error || !data) return null
+
+  const bestScore = typeof data.best_score === 'number' ? data.best_score : Number(data.best_score)
+  if (!Number.isFinite(bestScore) || bestScore <= 0) return null
+
+  return typeof data.user_id === 'string' ? data.user_id : null
+}

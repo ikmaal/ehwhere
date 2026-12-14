@@ -5,12 +5,15 @@ import type { AchievementDefinition } from '../data/achievements'
 type AchievementBadgeModalProps = {
   achievement: AchievementDefinition
   earned: boolean
+  /** Shown under the description while locked (e.g. season end date). */
+  statusNote?: string
   onClose: () => void
 }
 
 export function AchievementBadgeModal({
   achievement,
   earned,
+  statusNote,
   onClose,
 }: AchievementBadgeModalProps) {
   const titleId = useId()
@@ -63,6 +66,9 @@ export function AchievementBadgeModal({
           {achievement.title}
         </h4>
         <p className="achievement-badge-modal__description">{achievement.description}</p>
+        {statusNote ? (
+          <p className="achievement-badge-modal__note">{statusNote}</p>
+        ) : null}
         {!earned ? (
           <p className="achievement-badge-modal__status">Locked</p>
         ) : (

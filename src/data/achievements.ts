@@ -6,6 +6,7 @@ import {
   type SoloProfileStats,
 } from '../utils/profileStatsApi'
 import { MAX_POINTS_PER_ROUND } from '../utils/geo'
+import { SEASON_1_END_LABEL } from './seasons'
 
 /**
  * Registered or guest accounts created before this moment (UTC) earn Day 1.
@@ -72,7 +73,18 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description: `Score ${MAX_POINTS_PER_ROUND.toLocaleString()} points in a single solo round (perfect guess)`,
     imageUrl: `${badgeBase}ehwhere_5k.png`,
   },
+  {
+    id: 'season-1-champion',
+    title: 'Season 1',
+    description: `#1 on the solo leaderboard when Season 1 ends (${SEASON_1_END_LABEL})`,
+    imageUrl: `${badgeBase}ehwhere_season1.png`,
+  },
 ]
+
+export type AchievementUnlockContext = {
+  /** True when the viewing user finished Season 1 at #1 on the solo leaderboard. */
+  season1Champion?: boolean
+}
 
 export type AchievementStats = {
   solo: SoloProfileStats
@@ -92,6 +104,7 @@ function qualifiesForDay1Achievement(user: User | null): boolean {
 export function getUnlockedAchievementIds(
   stats: AchievementStats,
   user: User | null,
+  context: AchievementUnlockContext = {},
 ): Set<string> {
   const unlocked = new Set<string>()
   if (qualifiesForDay1Achievement(user)) {
@@ -112,6 +125,9 @@ export function getUnlockedAchievementIds(
     if (wins >= 1) unlocked.add('multi-one-win')
     if (wins >= 10) unlocked.add('multi-ten-wins')
     if (wins >= 50) unlocked.add('multi-fifty-wins')
+  }
+  if (context.season1Champion) {
+    unlocked.add('season-1-champion')
   }
   return unlocked
 }

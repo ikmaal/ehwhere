@@ -6,6 +6,7 @@ import {
   type AchievementDefinition,
   type AchievementStats,
 } from '../data/achievements'
+import { isSeason1Ended, SEASON_1_END_LABEL } from '../data/seasons'
 import type { User } from '@supabase/supabase-js'
 import {
   fetchMultiplayerProfileStats,
@@ -13,6 +14,7 @@ import {
   type MultiplayerProfileStats,
   type SoloProfileStats,
 } from '../utils/profileStatsApi'
+import { fetchSoloLeaderboardFirstPlaceUserId } from '../utils/soloLeaderboardApi'
 
 const EMPTY_SOLO: SoloProfileStats = { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0 }
 const EMPTY_MULTI: MultiplayerProfileStats = { gamesPlayed: 0, wins: 0 }
@@ -31,29 +33,42 @@ export function ProfileAchievementsSection({
   const userId = user.id
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState<AchievementStats>(EMPTY_STATS)
+  const [season1Champion, setSeason1Champion] = useState(false)
   const [focusedAchievement, setFocusedAchievement] =
     useState<AchievementDefinition | null>(null)
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    void Promise.all([fetchSoloProfileStats(userId), fetchMultiplayerProfileStats(userId)])
-      .then(([solo, multi]) => {
+    void (async () => {
+      try {
+        const [solo, multi] = await Promise.all([
+          fetchSoloProfileStats(userId),
+          fetchMultiplayerProfileStats(userId),
+        ])
         if (cancelled) return
         setStats({ solo, multi })
-      })
-      .catch(() => {
+
+        if (isSeason1Ended()) {
+          const firstPlaceUserId = await fetchSoloLeaderboardFirstPlaceUserId()
+          if (!cancelled) {
+            setSeason1Champion(firstPlaceUserId === userId)
+          }
+        } else if (!cancelled) {
+          setSeason1Champion(false)
+        }
+      } catch {
         // Keep prior stats on error so earned badges stay styled correctly.
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false)
-      })
+      }
+    })()
     return () => {
       cancelled = true
     }
   }, [userId, refreshKey])
 
-  const unlockedIds = getUnlockedAchievementIds(stats, user)
+  const unlockedIds = getUnlockedAchievementIds(stats, user, { season1Champion })
   const isEarned = (achievementId: string) => unlockedIds.has(achievementId)
   const earnedCount = ACHIEVEMENTS.filter((item) => isEarned(item.id)).length
 
@@ -103,6 +118,13 @@ export function ProfileAchievementsSection({
         <AchievementBadgeModal
           achievement={focusedAchievement}
           earned={isEarned(focusedAchievement.id)}
+          statusNote={
+            focusedAchievement.id === 'season-1-champion' &&
+            !isEarned('season-1-champion') &&
+            !isSeason1Ended()
+              ? `Season ends ${SEASON_1_END_LABEL}`
+              : undefined
+          }
           onClose={() => setFocusedAchievement(null)}
         />
       ) : null}

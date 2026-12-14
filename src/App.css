@@ -2909,6 +2909,15 @@
   color: #5c6370;
 }
 
+.achievement-badge-modal__note {
+  margin: 10px 0 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #6b7280;
+}
+
 .achievement-badge-modal__status {
   margin: 14px 0 0;
   font-family: 'Plus Jakarta Sans', var(--font);
