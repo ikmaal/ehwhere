@@ -2659,8 +2659,8 @@
 .profile-achievements__header {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  gap: 10px;
   margin-bottom: 12px;
 }
 
@@ -2690,7 +2690,15 @@
   list-style: none;
 }
 
+.profile-achievements__grid > li {
+  display: flex;
+  justify-content: center;
+}
+
 .profile-achievement {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   margin: 0;
   width: 80px;
   padding: 0;
@@ -2754,11 +2762,13 @@
 }
 
 .profile-achievement__caption {
+  width: 100%;
   margin-top: 8px;
 }
 
 .profile-achievement__name {
   display: block;
+  width: 100%;
   font-family: 'Plus Jakarta Sans', var(--font);
   font-size: 12px;
   font-weight: 700;

@@ -6,8 +6,6 @@ import {
   type SoloProfileStats,
 } from '../utils/profileStatsApi'
 import { MAX_POINTS_PER_ROUND } from '../utils/geo'
-import { SEASON_1_END_LABEL } from './seasons'
-
 /**
  * Registered or guest accounts created before this moment (UTC) earn Day 1.
  * Sign-ups on or after this instant do not.
@@ -75,8 +73,8 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   },
   {
     id: 'season-1-champion',
-    title: 'Season 1',
-    description: `#1 on the solo leaderboard when Season 1 ends (${SEASON_1_END_LABEL})`,
+    title: 'Season 1 Top Player',
+    description: '#1 on the solo leaderboard for Season 1',
     imageUrl: `${badgeBase}ehwhere_season1.png`,
   },
 ]
