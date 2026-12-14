@@ -2194,8 +2194,19 @@
   object-fit: contain;
 }
 
-.welcome-loading {
-  margin: auto;
+.screen--app-splash {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  background: var(--bg, #ffffff);
+}
+
+.app-splash__video {
+  display: block;
+  width: min(42vw, 140px);
+  max-height: 28vh;
+  object-fit: contain;
 }
 
 .sign-in-sheet--welcome .sign-in-lead {

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
+import { AppLoadingSplash } from '../components/AppLoadingSplash'
 import { useAuth } from '../contexts/AuthContext'
 import { formatAuthError } from '../utils/auth'
 
@@ -17,13 +18,7 @@ export function WelcomePage() {
   const [info, setInfo] = useState<string | null>(null)
 
   if (loading) {
-    return (
-      <div className="phone">
-        <main className="screen screen--sign-in screen--welcome">
-          <p className="profile-loading-text welcome-loading">Loading…</p>
-        </main>
-      </div>
-    )
+    return <AppLoadingSplash />
   }
 
   if (user) {
