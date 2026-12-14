@@ -30,13 +30,13 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
   const titleId = useId()
   const ignoreBackdropCloseUntil = useRef(0)
   const [loading, setLoading] = useState(true)
+  const [stats, setStats] = useState<AchievementStats>(EMPTY_STATS)
+  const [accountCreatedAt, setAccountCreatedAt] = useState<string | null>(null)
+  const [season1Champion, setSeason1Champion] = useState(false)
 
   useEffect(() => {
     ignoreBackdropCloseUntil.current = performance.now() + 400
   }, [])
-  const [stats, setStats] = useState<AchievementStats>(EMPTY_STATS)
-  const [accountCreatedAt, setAccountCreatedAt] = useState<string | null>(null)
-  const [season1Champion, setSeason1Champion] = useState(false)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -94,6 +94,12 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
     onClose()
   }
 
+  const multiWinsLabel = loading
+    ? '—'
+    : stats.multi.gamesPlayed > 0
+      ? `${stats.multi.wins}W · ${formatWinRate(stats.multi.wins, stats.multi.gamesPlayed)}`
+      : `${stats.multi.wins}W`
+
   return (
     <div
       className="public-profile-modal__backdrop"
@@ -109,80 +115,73 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <button
-          type="button"
-          className="public-profile-modal__close"
-          aria-label="Close profile"
-          onClick={onClose}
-        >
-          <X size={20} strokeWidth={2.5} />
-        </button>
-
         <article className="public-profile-card">
-          <UserAvatar
-            className="public-profile-card__avatar"
-            avatarUrl={profile.avatarUrl}
-            useIconFallback={!profile.avatarUrl}
-            iconSize={40}
-          />
-          <h2 id={titleId} className="public-profile-card__name">
-            {profile.displayName}
-          </h2>
+          <header className="public-profile-card__head">
+            <UserAvatar
+              className="public-profile-card__avatar"
+              avatarUrl={profile.avatarUrl}
+              useIconFallback={!profile.avatarUrl}
+              iconSize={28}
+            />
+            <h2 id={titleId} className="public-profile-card__name">
+              {profile.displayName}
+            </h2>
+            <button
+              type="button"
+              className="public-profile-card__close"
+              aria-label="Close profile"
+              onClick={onClose}
+            >
+              <X size={18} strokeWidth={2.25} />
+            </button>
+          </header>
 
-          <div className="public-profile-card__stats" aria-label="Player stats">
+          <div className="public-profile-card__stats" role="group" aria-label="Player stats">
             <div className="public-profile-stat">
-              <span className="public-profile-stat__label">Solo games</span>
+              <span className="public-profile-stat__label">Solo</span>
               <span className="public-profile-stat__value">
-                {loading ? '—' : String(stats.solo.gamesPlayed)}
+                {loading ? '—' : stats.solo.gamesPlayed}
               </span>
             </div>
             <div className="public-profile-stat">
-              <span className="public-profile-stat__label">Solo best</span>
+              <span className="public-profile-stat__label">Best</span>
               <span className="public-profile-stat__value">
                 {loading ? '—' : stats.solo.bestScore.toLocaleString()}
               </span>
             </div>
             <div className="public-profile-stat">
-              <span className="public-profile-stat__label">Multi games</span>
+              <span className="public-profile-stat__label">Multi</span>
               <span className="public-profile-stat__value">
-                {loading ? '—' : String(stats.multi.gamesPlayed)}
+                {loading ? '—' : stats.multi.gamesPlayed}
               </span>
             </div>
             <div className="public-profile-stat">
-              <span className="public-profile-stat__label">Multi wins</span>
-              <span className="public-profile-stat__value">
-                {loading
-                  ? '—'
-                  : `${stats.multi.wins} · ${formatWinRate(stats.multi.wins, stats.multi.gamesPlayed)}`}
-              </span>
+              <span className="public-profile-stat__label">Wins</span>
+              <span className="public-profile-stat__value">{multiWinsLabel}</span>
             </div>
           </div>
 
-          <div className="public-profile-card__achievements">
-            <h3 className="public-profile-card__achievements-title">Achievements</h3>
+          <section className="public-profile-card__achievements" aria-label="Achievements">
             {loading ? (
-              <p className="public-profile-card__achievements-empty">Loading…</p>
+              <p className="public-profile-card__achievements-empty">Loading badges…</p>
             ) : earnedAchievements.length === 0 ? (
-              <p className="public-profile-card__achievements-empty">None unlocked yet</p>
+              <p className="public-profile-card__achievements-empty">No badges yet</p>
             ) : (
-              <ul className="public-profile-card__badge-grid">
+              <ul className="public-profile-card__badge-row">
                 {earnedAchievements.map((achievement) => (
-                  <li key={achievement.id} className="public-profile-card__badge-item">
-                    <span className="public-profile-card__badge-media">
-                      <img
-                        src={achievement.imageUrl}
-                        alt=""
-                        className="public-profile-card__badge-image"
-                        decoding="async"
-                      />
+                  <li key={achievement.id}>
+                    <span
+                      className="public-profile-card__badge"
+                      title={achievement.title}
+                    >
+                      <img src={achievement.imageUrl} alt="" decoding="async" />
                       <span className="achievement-shine" aria-hidden />
                     </span>
-                    <span className="public-profile-card__badge-name">{achievement.title}</span>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </section>
         </article>
       </div>
     </div>

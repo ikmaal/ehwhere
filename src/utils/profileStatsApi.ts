@@ -1,4 +1,5 @@
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
+import { fetchGameLeaderboard } from './gameApi'
 
 export type SoloProfileStats = {
   gamesPlayed: number
@@ -91,14 +92,14 @@ export async function fetchSoloProfileStats(userId: string): Promise<SoloProfile
   return { ...EMPTY_SOLO }
 }
 
-async function countFinishedMultiplayerGames(userId: string): Promise<number> {
+async function listFinishedLobbyCodesForUser(userId: string): Promise<string[]> {
   const supabase = getSupabase()
   const { data: guesses, error } = await supabase
     .from('lobby_round_guesses')
     .select('lobby_code')
     .eq('user_id', userId)
 
-  if (error || !guesses?.length) return 0
+  if (error || !guesses?.length) return []
 
   const lobbyCodes = [
     ...new Set(
@@ -107,7 +108,7 @@ async function countFinishedMultiplayerGames(userId: string): Promise<number> {
         .filter(Boolean),
     ),
   ]
-  if (lobbyCodes.length === 0) return 0
+  if (lobbyCodes.length === 0) return []
 
   const { data: lobbies, error: lobbyError } = await supabase
     .from('lobbies')
@@ -115,8 +116,30 @@ async function countFinishedMultiplayerGames(userId: string): Promise<number> {
     .in('code', lobbyCodes)
     .eq('game_phase', 'finished')
 
-  if (lobbyError || !lobbies) return 0
-  return lobbies.length
+  if (lobbyError || !lobbies) return []
+  return lobbies
+    .map((row) => (typeof row.code === 'string' ? row.code : ''))
+    .filter(Boolean)
+}
+
+async function countFinishedMultiplayerGames(userId: string): Promise<number> {
+  const codes = await listFinishedLobbyCodesForUser(userId)
+  return codes.length
+}
+
+/** Wins from finished lobbies when game_history rows were not saved. */
+async function countFinishedMultiplayerWins(userId: string): Promise<number> {
+  const codes = await listFinishedLobbyCodesForUser(userId)
+  if (codes.length === 0) return 0
+
+  let wins = 0
+  for (const code of codes) {
+    const board = await fetchGameLeaderboard(code)
+    if (board.length > 0 && board[0].userId === userId) {
+      wins += 1
+    }
+  }
+  return wins
 }
 
 export async function fetchMultiplayerProfileStats(
@@ -142,7 +165,10 @@ export async function fetchMultiplayerProfileStats(
     gamesPlayed = await countFinishedMultiplayerGames(userId)
   }
 
-  const wins = winsResult.error ? 0 : (winsResult.count ?? 0)
+  let wins = winsResult.error ? 0 : (winsResult.count ?? 0)
+  if (wins === 0 && gamesPlayed > 0) {
+    wins = await countFinishedMultiplayerWins(userId)
+  }
 
   return { gamesPlayed, wins }
 }
