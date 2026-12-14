@@ -23,7 +23,8 @@ export function ProfileAccountView() {
 
   return (
     <main className="screen screen--profile-account screen--with-nav">
-      <div className="profile-hero">
+      <div className="profile-account__scroll">
+        <div className="profile-hero">
         <img className="profile-hero__art" src={heroUrl} alt="" aria-hidden decoding="async" />
         <header className="profile-topbar">
           <button
@@ -45,9 +46,9 @@ export function ProfileAccountView() {
             </button>
           )}
         </header>
-      </div>
+        </div>
 
-      <section className="profile-sheet">
+        <section className="profile-sheet">
         <UserAvatar
           key={`${user.id}-${profileVersion}-${avatarUrl ?? 'icon'}`}
           className="profile-avatar"
@@ -79,18 +80,21 @@ export function ProfileAccountView() {
             <Link to="/sign-up">Create an account</Link> to save your profile and avatar.
           </p>
         ) : null}
-      </section>
 
-      <button
-        type="button"
-        className="profile-sign-out"
-        onClick={() => {
-          void signOut().then(() => navigate('/', { replace: true }))
-        }}
-      >
-        <LogOut size={18} strokeWidth={2} />
-        Sign Out
-      </button>
+        <div className="profile-sign-out-wrap">
+          <button
+            type="button"
+            className="profile-sign-out"
+            onClick={() => {
+              void signOut().then(() => navigate('/', { replace: true }))
+            }}
+          >
+            <LogOut size={18} strokeWidth={2} />
+            Sign Out
+          </button>
+        </div>
+        </section>
+      </div>
 
       {editing ? (
         <ProfileEditModal

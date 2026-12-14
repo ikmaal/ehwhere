@@ -44,10 +44,13 @@
   overflow: hidden;
 }
 
-.phone__scroll > .screen.screen--join-lobby,
-.phone__scroll > .screen.screen--profile-account {
+.phone__scroll > .screen.screen--join-lobby {
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+.phone__scroll > .screen.screen--profile-account {
+  overflow: hidden;
 }
 
 .screen {
@@ -58,7 +61,7 @@
   min-height: 0;
 }
 
-.screen--with-nav:not(.screen--home):not(.screen--leaderboard):not(.screen--create-lobby):not(.screen--solo):not(.screen--lobby):not(.screen--join-lobby):not(.screen--sign-in):not(.screen--sign-up) {
+.screen--with-nav:not(.screen--home):not(.screen--leaderboard):not(.screen--create-lobby):not(.screen--solo):not(.screen--lobby):not(.screen--join-lobby):not(.screen--sign-in):not(.screen--sign-up):not(.screen--profile-account) {
   padding-bottom: 100px;
 }
 
@@ -2479,10 +2482,31 @@
 
 .screen--profile-account {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100%;
   padding: 0;
   background: #f3f5f8;
+  overflow: hidden;
+}
+
+.profile-account__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-x: hidden;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 92px;
+}
+
+.profile-sign-out-wrap {
+  width: 100%;
+  margin-top: 28px;
+  display: flex;
+  justify-content: center;
 }
 
 .profile-hero {
@@ -2529,7 +2553,7 @@
   flex: 1 1 auto;
   overflow: visible;
   margin-top: -32px;
-  padding: 0 24px 72px;
+  padding: 0 24px 32px;
   background: #ffffff;
   border-radius: 32px 32px 0 0;
   box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.06);
@@ -2747,14 +2771,6 @@
 .profile-badge__pin {
   color: #e63535;
   fill: #e63535;
-}
-
-.screen--profile-account > .profile-sign-out {
-  position: absolute;
-  left: 50%;
-  z-index: 5;
-  bottom: 108px;
-  transform: translateX(-50%);
 }
 
 .profile-sign-out {
