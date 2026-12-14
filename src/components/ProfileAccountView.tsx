@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft, Pencil, Crown, MapPin, LogOut } from 'lucide-react'
 import { ProfileEditModal } from './ProfileEditModal'
+import { ProfileAchievementsSection } from './ProfileAchievementsSection'
 import { ProfileStatsSection } from './ProfileStatsSection'
 import { UserAvatar } from './UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
@@ -67,7 +68,10 @@ export function ProfileAccountView() {
         </div>
 
         {guest ? null : (
-          <ProfileStatsSection userId={user.id} refreshKey={profileVersion} />
+          <>
+            <ProfileStatsSection userId={user.id} refreshKey={profileVersion} />
+            <ProfileAchievementsSection userId={user.id} refreshKey={profileVersion} />
+          </>
         )}
 
         {guest ? (
