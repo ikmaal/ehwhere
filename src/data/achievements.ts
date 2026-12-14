@@ -1,5 +1,10 @@
 import type { User } from '@supabase/supabase-js'
-import { hasPlayedFirstGame, type MultiplayerProfileStats, type SoloProfileStats } from '../utils/profileStatsApi'
+import {
+  hasPlayedFirstGame,
+  totalGamesPlayed,
+  type MultiplayerProfileStats,
+  type SoloProfileStats,
+} from '../utils/profileStatsApi'
 import { MAX_POINTS_PER_ROUND } from '../utils/geo'
 
 /**
@@ -32,10 +37,34 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     imageUrl: `${badgeBase}ehwhere_onegame.png`,
   },
   {
+    id: 'ten-games',
+    title: '10 Games',
+    description: 'Play 10 solo or multiplayer games',
+    imageUrl: `${badgeBase}ehwhere_tengame.png`,
+  },
+  {
+    id: 'fifty-games',
+    title: '50 Games',
+    description: 'Play 50 solo or multiplayer games',
+    imageUrl: `${badgeBase}ehwhere_fiftygame.png`,
+  },
+  {
     id: 'multi-one-win',
     title: 'First Win',
     description: 'Win a multiplayer game',
     imageUrl: `${badgeBase}ehwhere_onewin.png`,
+  },
+  {
+    id: 'multi-ten-wins',
+    title: '10 Wins',
+    description: 'Win 10 multiplayer games',
+    imageUrl: `${badgeBase}ehwhere_tenwin.png`,
+  },
+  {
+    id: 'multi-fifty-wins',
+    title: '50 Wins',
+    description: 'Win 50 multiplayer games',
+    imageUrl: `${badgeBase}ehwhere_fiftywin.png`,
   },
   {
     id: 'score-5k',
@@ -75,9 +104,14 @@ export function getUnlockedAchievementIds(
   if (hasPlayedFirstGame(stats)) {
     unlocked.add('first-game')
   }
+  const gamesPlayed = totalGamesPlayed(stats)
+  if (gamesPlayed >= 10) unlocked.add('ten-games')
+  if (gamesPlayed >= 50) unlocked.add('fifty-games')
   const wins = Number(stats.multi.wins)
-  if (Number.isFinite(wins) && wins >= 1) {
-    unlocked.add('multi-one-win')
+  if (Number.isFinite(wins)) {
+    if (wins >= 1) unlocked.add('multi-one-win')
+    if (wins >= 10) unlocked.add('multi-ten-wins')
+    if (wins >= 50) unlocked.add('multi-fifty-wins')
   }
   return unlocked
 }

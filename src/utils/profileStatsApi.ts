@@ -147,6 +147,14 @@ export async function fetchMultiplayerProfileStats(
   return { gamesPlayed, wins }
 }
 
+/** Solo + multiplayer finished games (same sources as profile stats). */
+export function totalGamesPlayed(stats: {
+  solo: SoloProfileStats
+  multi: MultiplayerProfileStats
+}): number {
+  return stats.solo.gamesPlayed + stats.multi.gamesPlayed
+}
+
 /** True if the player has at least one finished solo or multiplayer game. */
 export function hasPlayedFirstGame(stats: {
   solo: SoloProfileStats
