@@ -34,7 +34,11 @@ function StatRow({
 export function ProfileStatsSection({ userId, refreshKey = 0 }: ProfileStatsSectionProps) {
   const [mode, setMode] = useState<StatsMode>('solo')
   const [loading, setLoading] = useState(true)
-  const [solo, setSolo] = useState<SoloProfileStats>({ gamesPlayed: 0, bestScore: 0 })
+  const [solo, setSolo] = useState<SoloProfileStats>({
+    gamesPlayed: 0,
+    bestScore: 0,
+    bestRoundScore: 0,
+  })
   const [multi, setMulti] = useState<MultiplayerProfileStats>({ gamesPlayed: 0, wins: 0 })
 
   useEffect(() => {
@@ -103,7 +107,7 @@ export function ProfileStatsSection({ userId, refreshKey = 0 }: ProfileStatsSect
             />
             <StatRow
               label="Best score"
-              value={solo.bestScore.toLocaleString()}
+              value={(solo.bestScore ?? 0).toLocaleString()}
               loading={loading}
             />
           </>

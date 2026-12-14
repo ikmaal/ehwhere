@@ -4,8 +4,10 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 export async function recoverAuthSession(supabase: SupabaseClient): Promise<Session | null> {
   const {
     data: { session: storedSession },
+    error: sessionError,
   } = await supabase.auth.getSession()
 
+  if (sessionError) return null
   if (!storedSession) return null
 
   const expiresAt = storedSession.expires_at ?? 0

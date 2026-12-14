@@ -16,11 +16,13 @@ export function distanceMeters(
   return EARTH_RADIUS_M * c
 }
 
+export const MAX_POINTS_PER_ROUND = 5000
+
 /** GeoGuessr-style score from distance in meters (max 5,000). */
 export function scoreFromDistance(distanceM: number): number {
   if (!Number.isFinite(distanceM) || distanceM < 0) return 0
-  const points = 5000 * Math.exp(-distanceM / 1492.7)
-  return Math.round(Math.max(0, Math.min(5000, points)))
+  const points = MAX_POINTS_PER_ROUND * Math.exp(-distanceM / 1492.7)
+  return Math.round(Math.max(0, Math.min(MAX_POINTS_PER_ROUND, points)))
 }
 
 export type RoundScoreBreakdown = {

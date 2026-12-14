@@ -1,4 +1,5 @@
 import type { SoloProfileStats } from '../utils/profileStatsApi'
+import { MAX_POINTS_PER_ROUND } from '../utils/geo'
 
 export type AchievementDefinition = {
   id: string
@@ -7,26 +8,21 @@ export type AchievementDefinition = {
   imageUrl: string
 }
 
-/** Set false before release — shows the 5K badge unlocked for UI testing. */
-export const ACHIEVEMENT_TEST_UNLOCK_5K = true
-
 const badgeBase = import.meta.env.BASE_URL
 
 export const ACHIEVEMENTS: AchievementDefinition[] = [
   {
     id: 'score-5k',
     title: '5K Club',
-    description: 'Score 5,000+ points in one solo game',
+    description: `Score ${MAX_POINTS_PER_ROUND.toLocaleString()} points in a single solo round (perfect guess)`,
     imageUrl: `${badgeBase}ehwhere_5k.png`,
   },
 ]
 
 export function getUnlockedAchievementIds(solo: SoloProfileStats): Set<string> {
   const unlocked = new Set<string>()
-  if (solo.bestScore >= 5000) {
-    unlocked.add('score-5k')
-  }
-  if (ACHIEVEMENT_TEST_UNLOCK_5K) {
+  const bestRound = Number(solo.bestRoundScore)
+  if (Number.isFinite(bestRound) && bestRound === MAX_POINTS_PER_ROUND) {
     unlocked.add('score-5k')
   }
   return unlocked

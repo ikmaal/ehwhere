@@ -339,8 +339,17 @@ export function GamePage() {
     if (!user || !isRegisteredUser(user) || !isSupabaseConfigured) return
     if (soloScoreRecordedRef.current) return
     soloScoreRecordedRef.current = true
-    void submitSoloLeaderboardScore(getDisplayName(user), totalScore, getAvatarUrl(user))
-  }, [config?.soloRanked, isMultiplayer, phase, totalScore, user])
+    const bestRoundInGame = results.reduce(
+      (max, row) => Math.max(max, row.points),
+      0,
+    )
+    void submitSoloLeaderboardScore(
+      getDisplayName(user),
+      totalScore,
+      getAvatarUrl(user),
+      bestRoundInGame,
+    )
+  }, [config?.soloRanked, isMultiplayer, phase, results, totalScore, user])
 
   useEffect(() => {
     if (!isMultiplayer || phase !== 'finished' || !config?.code) return

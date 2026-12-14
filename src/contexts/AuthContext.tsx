@@ -31,6 +31,8 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+const AUTH_BOOT_TIMEOUT_MS = 12_000
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(isSupabaseConfigured)
@@ -44,11 +46,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const supabase = getSupabase()
     let active = true
 
-    void recoverAuthSession(supabase).then((restored) => {
+    const bootTimeout = window.setTimeout(() => {
       if (!active) return
-      setSession(restored)
       setLoading(false)
-    })
+    }, AUTH_BOOT_TIMEOUT_MS)
+
+    void recoverAuthSession(supabase)
+      .then((restored) => {
+        if (!active) return
+        setSession(restored)
+        setLoading(false)
+      })
+      .catch(() => {
+        if (!active) return
+        setSession(null)
+        setLoading(false)
+      })
 
     const {
       data: { subscription },
@@ -69,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false
+      window.clearTimeout(bootTimeout)
       subscription.unsubscribe()
       window.removeEventListener('focus', onWindowFocus)
       document.removeEventListener('visibilitychange', onVisible)

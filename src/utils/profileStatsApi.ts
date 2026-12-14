@@ -3,6 +3,8 @@ import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
 export type SoloProfileStats = {
   gamesPlayed: number
   bestScore: number
+  /** Highest points earned in any single solo round (max 5,000). */
+  bestRoundScore: number
 }
 
 export type MultiplayerProfileStats = {
@@ -10,7 +12,13 @@ export type MultiplayerProfileStats = {
   wins: number
 }
 
-const EMPTY_SOLO: SoloProfileStats = { gamesPlayed: 0, bestScore: 0 }
+const EMPTY_SOLO: SoloProfileStats = { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0 }
+
+function parseNonNegativeInt(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n) || n < 0) return 0
+  return Math.floor(n)
+}
 const EMPTY_MULTI: MultiplayerProfileStats = { gamesPlayed: 0, wins: 0 }
 
 export function formatWinRate(wins: number, gamesPlayed: number): string {
@@ -26,15 +34,16 @@ export async function fetchSoloProfileStats(userId: string): Promise<SoloProfile
   const supabase = getSupabase()
   const { data, error } = await supabase
     .from('solo_leaderboard')
-    .select('games_played, best_score')
+    .select('games_played, best_score, best_round_score')
     .eq('user_id', userId)
     .maybeSingle()
 
   if (error || !data) return { ...EMPTY_SOLO }
 
   return {
-    gamesPlayed: typeof data.games_played === 'number' ? data.games_played : 0,
-    bestScore: typeof data.best_score === 'number' ? data.best_score : 0,
+    gamesPlayed: parseNonNegativeInt(data.games_played),
+    bestScore: parseNonNegativeInt(data.best_score),
+    bestRoundScore: parseNonNegativeInt(data.best_round_score),
   }
 }
 

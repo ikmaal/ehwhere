@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Lock } from 'lucide-react'
-import { ACHIEVEMENTS, getUnlockedAchievementIds } from '../data/achievements'
-import { fetchSoloProfileStats } from '../utils/profileStatsApi'
+import { AchievementBadgeModal } from './AchievementBadgeModal'
+import {
+  ACHIEVEMENTS,
+  getUnlockedAchievementIds,
+  type AchievementDefinition,
+} from '../data/achievements'
+import { fetchSoloProfileStats, type SoloProfileStats } from '../utils/profileStatsApi'
+
+const EMPTY_SOLO: SoloProfileStats = { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0 }
 
 type ProfileAchievementsSectionProps = {
   userId: string
@@ -13,14 +19,17 @@ export function ProfileAchievementsSection({
   refreshKey = 0,
 }: ProfileAchievementsSectionProps) {
   const [loading, setLoading] = useState(true)
-  const [unlockedIds, setUnlockedIds] = useState<Set<string>>(() => new Set())
+  const [solo, setSolo] = useState<SoloProfileStats>(EMPTY_SOLO)
+  const [focusedAchievement, setFocusedAchievement] =
+    useState<AchievementDefinition | null>(null)
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    void fetchSoloProfileStats(userId).then((solo) => {
+    setSolo(EMPTY_SOLO)
+    void fetchSoloProfileStats(userId).then((stats) => {
       if (cancelled) return
-      setUnlockedIds(getUnlockedAchievementIds(solo))
+      setSolo(stats)
       setLoading(false)
     })
     return () => {
@@ -28,6 +37,7 @@ export function ProfileAchievementsSection({
     }
   }, [userId, refreshKey])
 
+  const unlockedIds = loading ? new Set<string>() : getUnlockedAchievementIds(solo)
   const earnedCount = ACHIEVEMENTS.filter((item) => unlockedIds.has(item.id)).length
 
   return (
@@ -44,34 +54,41 @@ export function ProfileAchievementsSection({
           const earned = !loading && unlockedIds.has(achievement.id)
           return (
             <li key={achievement.id}>
-              <figure
+              <button
+                type="button"
                 className={
                   earned
                     ? 'profile-achievement profile-achievement--earned'
                     : 'profile-achievement profile-achievement--locked'
                 }
+                onClick={() => setFocusedAchievement(achievement)}
+                aria-label={`View ${achievement.title} badge`}
               >
-                <div className="profile-achievement__media">
+                <span className="profile-achievement__media">
                   <img
                     src={achievement.imageUrl}
                     alt=""
                     className="profile-achievement__image"
                     decoding="async"
                   />
-                  {!earned ? (
-                    <span className="profile-achievement__lock" aria-hidden>
-                      <Lock size={16} strokeWidth={2.5} />
-                    </span>
-                  ) : null}
-                </div>
-                <figcaption className="profile-achievement__caption">
+                  {earned ? <span className="achievement-shine" aria-hidden /> : null}
+                </span>
+                <span className="profile-achievement__caption">
                   <span className="profile-achievement__name">{achievement.title}</span>
-                </figcaption>
-              </figure>
+                </span>
+              </button>
             </li>
           )
         })}
       </ul>
+
+      {focusedAchievement ? (
+        <AchievementBadgeModal
+          achievement={focusedAchievement}
+          earned={!loading && unlockedIds.has(focusedAchievement.id)}
+          onClose={() => setFocusedAchievement(null)}
+        />
+      ) : null}
     </section>
   )
 }

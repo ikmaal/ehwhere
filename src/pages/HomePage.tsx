@@ -56,6 +56,7 @@ export function HomePage() {
     let cancelled = false
 
     async function resolveEntry() {
+      try {
       if (state?.joinLobby) return
 
       if (state?.stayOnHome) {
@@ -96,6 +97,9 @@ export function HomePage() {
       }
 
       setGate({ status: 'ready' })
+      } catch {
+        if (!cancelled) setGate({ status: 'ready' })
+      }
     }
 
     void resolveEntry()
