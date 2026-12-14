@@ -5,6 +5,7 @@ import { UserAvatar } from '../components/UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl } from '../utils/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { SeasonInfoModal } from '../components/SeasonInfoModal'
 import {
   fetchSoloLeaderboard,
   type SoloLeaderboardRow,
@@ -16,6 +17,7 @@ export function LeaderboardPage() {
   const { user } = useAuth()
   const [rows, setRows] = useState<SoloLeaderboardRow[]>([])
   const [loading, setLoading] = useState(true)
+  const [seasonInfoOpen, setSeasonInfoOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -48,11 +50,13 @@ export function LeaderboardPage() {
             <p className="leaderboard-label">Solo Play</p>
             <p className="leaderboard-head__hint">Classic · 5 rounds · 1 min per round</p>
           </div>
-          {!loading && !showEmpty ? (
-            <p className="leaderboard-head__count">
-              {rows.length} {rows.length === 1 ? 'player' : 'players'}
-            </p>
-          ) : null}
+          <button
+            type="button"
+            className="leaderboard-season-info"
+            onClick={() => setSeasonInfoOpen(true)}
+          >
+            Season Info
+          </button>
         </header>
 
         {loading ? (
@@ -134,6 +138,8 @@ export function LeaderboardPage() {
           </ul>
         )}
       </div>
+
+      {seasonInfoOpen ? <SeasonInfoModal onClose={() => setSeasonInfoOpen(false)} /> : null}
     </main>
   )
 }

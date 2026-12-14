@@ -12,6 +12,7 @@ import { JoinLobbyPage } from './pages/JoinLobbyPage'
 import { LobbyPage } from './pages/LobbyPage'
 import { LeaderboardPage } from './pages/LeaderboardPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ProfileSettingsPage } from './pages/ProfileSettingsPage'
 import { SignUpPage } from './pages/SignUpPage'
 import { SoloPage } from './pages/SoloPage'
 import { GamePage } from './pages/GamePage'
@@ -44,6 +45,7 @@ export default function App() {
               <Route path="/lobby" element={<LobbyPage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/profile/settings" element={<ProfileSettingsPage />} />
               <Route path="/solo" element={<SoloPage />} />
             </Route>
           </Route>

@@ -1,7 +1,5 @@
-import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, Pencil, Crown, MapPin, LogOut } from 'lucide-react'
-import { ProfileEditModal } from './ProfileEditModal'
+import { ChevronLeft, Settings, Crown, MapPin, LogOut } from 'lucide-react'
 import { ProfileAchievementsSection } from './ProfileAchievementsSection'
 import { ProfileStatsSection } from './ProfileStatsSection'
 import { UserAvatar } from './UserAvatar'
@@ -12,9 +10,6 @@ const heroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 export function ProfileAccountView() {
   const navigate = useNavigate()
   const { user, signOut } = useAuth()
-  const [editing, setEditing] = useState(false)
-  const [profileVersion, setProfileVersion] = useState(0)
-
   if (!user) return null
 
   const guest = isGuestUser(user)
@@ -39,10 +34,10 @@ export function ProfileAccountView() {
             <button
               type="button"
               className="profile-topbar__btn"
-              aria-label="Edit profile"
-              onClick={() => setEditing(true)}
+              aria-label="Settings"
+              onClick={() => navigate('/profile/settings')}
             >
-              <Pencil size={18} strokeWidth={2} />
+              <Settings size={18} strokeWidth={2} />
             </button>
           )}
         </header>
@@ -50,7 +45,7 @@ export function ProfileAccountView() {
 
         <section className="profile-sheet">
         <UserAvatar
-          key={`${user.id}-${profileVersion}-${avatarUrl ?? 'icon'}`}
+          key={`${user.id}-${avatarUrl ?? 'icon'}`}
           className="profile-avatar"
           avatarUrl={avatarUrl}
           useIconFallback={guest}
@@ -70,8 +65,8 @@ export function ProfileAccountView() {
 
         {guest ? null : (
           <>
-            <ProfileStatsSection userId={user.id} refreshKey={profileVersion} />
-            <ProfileAchievementsSection user={user} refreshKey={profileVersion} />
+            <ProfileStatsSection userId={user.id} />
+            <ProfileAchievementsSection user={user} />
           </>
         )}
 
@@ -81,28 +76,23 @@ export function ProfileAccountView() {
           </p>
         ) : null}
 
-        <div className="profile-sign-out-wrap">
-          <button
-            type="button"
-            className="profile-sign-out"
-            onClick={() => {
-              void signOut().then(() => navigate('/', { replace: true }))
-            }}
-          >
-            <LogOut size={18} strokeWidth={2} />
-            Sign Out
-          </button>
-        </div>
+        {guest ? (
+          <div className="profile-sign-out-wrap">
+            <button
+              type="button"
+              className="profile-sign-out"
+              onClick={() => {
+                void signOut().then(() => navigate('/', { replace: true }))
+              }}
+            >
+              <LogOut size={18} strokeWidth={2} />
+              Sign Out
+            </button>
+          </div>
+        ) : null}
         </section>
       </div>
 
-      {editing ? (
-        <ProfileEditModal
-          user={user}
-          onClose={() => setEditing(false)}
-          onSaved={() => setProfileVersion((value) => value + 1)}
-        />
-      ) : null}
     </main>
   )
 }
