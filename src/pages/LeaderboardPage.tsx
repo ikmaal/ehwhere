@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Crown, Loader2, Trophy } from 'lucide-react'
+import { UserProfileAvatarTrigger } from '../components/UserProfileAvatarTrigger'
 import { UserAvatar } from '../components/UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl } from '../utils/auth'
@@ -94,13 +95,23 @@ export function LeaderboardPage() {
                           : 'leaderboard-row__avatar-wrap'
                       }
                     >
-                      <UserAvatar
-                        className="leaderboard-row__avatar"
-                        avatarUrl={
-                          row.avatarUrl ?? (isYou ? getAvatarUrl(user) : null)
-                        }
-                        iconSize={20}
-                      />
+                      {isYou ? (
+                        <UserAvatar
+                          className="leaderboard-row__avatar"
+                          avatarUrl={row.avatarUrl ?? getAvatarUrl(user)}
+                          iconSize={20}
+                        />
+                      ) : (
+                        <UserProfileAvatarTrigger
+                          profile={{
+                            userId: row.userId,
+                            displayName: row.displayName,
+                            avatarUrl: row.avatarUrl,
+                          }}
+                          className="leaderboard-row__avatar"
+                          iconSize={20}
+                        />
+                      )}
                       {index === 0 ? (
                         <span className="leaderboard-row__crown" aria-hidden>
                           <Crown size={14} strokeWidth={2.25} fill="currentColor" />

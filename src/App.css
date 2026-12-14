@@ -4271,3 +4271,233 @@
   background: #1c1c1e;
   color: #ffffff;
 }
+
+.user-profile-avatar-trigger {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.user-profile-avatar-trigger__hit {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: 50%;
+  line-height: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.user-profile-avatar-trigger__hit:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 3px;
+}
+
+.user-profile-avatar-trigger__peek {
+  min-width: 0;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid #e8eaed;
+  background: #ffffff;
+  box-shadow:
+    0 4px 16px rgba(15, 23, 42, 0.12),
+    0 1px 3px rgba(15, 23, 42, 0.06);
+  animation: achievement-badge-pop 0.15s ease-out;
+}
+
+.user-profile-avatar-trigger__peek-btn {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e3a5f;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.user-profile-avatar-trigger__peek-btn:hover {
+  background: #f3f4f6;
+}
+
+.public-profile-modal__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 22, 26, 0.5);
+  animation: achievement-badge-pop 0.2s ease-out;
+}
+
+.public-profile-modal {
+  position: relative;
+  width: min(100%, 340px);
+  max-height: min(90vh, 640px);
+  overflow: auto;
+}
+
+.public-profile-modal__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #4b5563;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.public-profile-card {
+  padding: 28px 22px 22px;
+  border-radius: 20px;
+  border: 1px solid #eceef1;
+  background: linear-gradient(180deg, #ffffff 0%, #f9fafb 100%);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
+  text-align: center;
+}
+
+.public-profile-card__avatar {
+  width: 88px;
+  height: 88px;
+  margin: 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #f3f4f6;
+  box-shadow: 0 4px 14px rgba(30, 58, 95, 0.12);
+}
+
+.public-profile-card__avatar.user-avatar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9ca3af;
+}
+
+.public-profile-card__name {
+  margin: 14px 0 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #1a1c1f;
+}
+
+.public-profile-card__stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #eef0f3;
+  text-align: left;
+}
+
+.public-profile-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.public-profile-stat__label {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.public-profile-stat__value {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 15px;
+  font-weight: 800;
+  color: #1e3a5f;
+  font-variant-numeric: tabular-nums;
+}
+
+.public-profile-card__achievements {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #eceef1;
+}
+
+.public-profile-card__achievements-title {
+  margin: 0 0 12px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  color: #6b7280;
+}
+
+.public-profile-card__achievements-empty {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  color: #9ca3af;
+}
+
+.public-profile-card__badge-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.public-profile-card__badge-item {
+  width: 72px;
+}
+
+.public-profile-card__badge-media {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 12px;
+  filter: drop-shadow(0 4px 12px rgba(232, 185, 35, 0.35));
+  -webkit-filter: drop-shadow(0 4px 12px rgba(232, 185, 35, 0.35));
+}
+
+.public-profile-card__badge-image {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+
+.public-profile-card__badge-name {
+  display: block;
+  margin-top: 6px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #1e3a5f;
+  text-align: center;
+}

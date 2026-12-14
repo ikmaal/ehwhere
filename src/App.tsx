@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import './App.css'
 import { AuthProvider } from './contexts/AuthContext'
+import { PublicProfileProvider } from './contexts/PublicProfileContext'
 import { AppShell } from './components/AppShell'
 import { RequireSession } from './components/RequireSession'
 import { WelcomePage } from './pages/WelcomePage'
@@ -31,6 +32,7 @@ export default function App() {
   return (
     <BrowserRouter basename={routerBasename}>
       <AuthProvider>
+        <PublicProfileProvider>
         <Routes>
           <Route path="/" element={<WelcomePage />} />
           <Route path="/sign-up" element={<SignUpPage />} />
@@ -49,6 +51,7 @@ export default function App() {
           <Route path="/1v1" element={<OneVsOnePage />} />
           <Route path="/game" element={<GamePageRoute />} />
         </Routes>
+        </PublicProfileProvider>
       </AuthProvider>
     </BrowserRouter>
   )

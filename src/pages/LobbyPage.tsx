@@ -17,6 +17,7 @@ import {
   saveActiveLobby,
   type LobbyNavigationState,
 } from '../utils/lobby'
+import { UserProfileAvatarTrigger } from '../components/UserProfileAvatarTrigger'
 import { UserAvatar } from '../components/UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl, getDisplayName, isGuestUser } from '../utils/auth'
@@ -585,12 +586,25 @@ export function LobbyPage() {
                       {chatBubbles[player.userId].text}
                     </span>
                   ) : null}
-                  <UserAvatar
-                    className="lobby-player__avatar lobby-player__avatar--photo"
-                    avatarUrl={player.avatarUrl}
-                    useIconFallback={!player.avatarUrl}
-                    iconSize={24}
-                  />
+                  {user?.id === player.userId ? (
+                    <UserAvatar
+                      className="lobby-player__avatar lobby-player__avatar--photo"
+                      avatarUrl={player.avatarUrl}
+                      useIconFallback={!player.avatarUrl}
+                      iconSize={24}
+                    />
+                  ) : (
+                    <UserProfileAvatarTrigger
+                      profile={{
+                        userId: player.userId,
+                        displayName: player.displayName,
+                        avatarUrl: player.avatarUrl,
+                      }}
+                      className="lobby-player__avatar lobby-player__avatar--photo"
+                      useIconFallback={!player.avatarUrl}
+                      iconSize={24}
+                    />
+                  )}
                   {room && player.userId === room.hostId ? (
                     <span className="lobby-player__badge">Host</span>
                   ) : null}

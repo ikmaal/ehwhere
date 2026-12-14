@@ -82,6 +82,8 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
 export type AchievementUnlockContext = {
   /** True when the viewing user finished Season 1 at #1 on the solo leaderboard. */
   season1Champion?: boolean
+  /** Account sign-up time when viewing another player (no full auth user). */
+  accountCreatedAt?: string | null
 }
 
 export type AchievementStats = {
@@ -92,10 +94,23 @@ export type AchievementStats = {
 /** Unlocked from account metadata only — no profile stats fetch required. */
 export const INSTANT_ACHIEVEMENT_IDS = new Set<string>(['day-1'])
 
-function qualifiesForDay1Achievement(user: User | null): boolean {
-  if (!user?.created_at || !Number.isFinite(DAY1_ACHIEVEMENT_CUTOFF_MS)) return false
-  const createdMs = Date.parse(user.created_at)
-  if (!Number.isFinite(createdMs)) return false
+function accountCreatedMs(
+  user: User | null,
+  context: AchievementUnlockContext,
+): number | null {
+  const raw = user?.created_at ?? context.accountCreatedAt
+  if (!raw) return null
+  const createdMs = Date.parse(raw)
+  return Number.isFinite(createdMs) ? createdMs : null
+}
+
+function qualifiesForDay1Achievement(
+  user: User | null,
+  context: AchievementUnlockContext,
+): boolean {
+  if (!Number.isFinite(DAY1_ACHIEVEMENT_CUTOFF_MS)) return false
+  const createdMs = accountCreatedMs(user, context)
+  if (createdMs == null) return false
   return createdMs < DAY1_ACHIEVEMENT_CUTOFF_MS
 }
 
@@ -105,7 +120,7 @@ export function getUnlockedAchievementIds(
   context: AchievementUnlockContext = {},
 ): Set<string> {
   const unlocked = new Set<string>()
-  if (qualifiesForDay1Achievement(user)) {
+  if (qualifiesForDay1Achievement(user, context)) {
     unlocked.add('day-1')
   }
   const bestRound = Number(stats.solo.bestRoundScore)

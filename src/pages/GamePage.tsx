@@ -8,6 +8,7 @@ import { GameGuessModal } from '../components/game/GameGuessModal'
 import { RoundScoreDisplay } from '../components/game/RoundScoreDisplay'
 import type { LatLngGuess } from '../components/game/GameGuessMap'
 import { GameStreetView } from '../components/game/GameStreetView'
+import { UserProfileAvatarTrigger } from '../components/UserProfileAvatarTrigger'
 import { UserAvatar } from '../components/UserAvatar'
 import { getAvatarUrl, getDisplayName, isRegisteredUser } from '../utils/auth'
 import type { SingaporeLocation } from '../data/singaporeLocations'
@@ -756,11 +757,23 @@ export function GamePage() {
               <>
                 <div className="game-finish__winner-block">
                   <div className="game-finish__winner-avatar-wrap">
-                    <UserAvatar
-                      className="game-finish__winner-avatar"
-                      avatarUrl={winner.avatarUrl}
-                      iconSize={56}
-                    />
+                    {user?.id === winner.userId ? (
+                      <UserAvatar
+                        className="game-finish__winner-avatar"
+                        avatarUrl={winner.avatarUrl}
+                        iconSize={56}
+                      />
+                    ) : (
+                      <UserProfileAvatarTrigger
+                        profile={{
+                          userId: winner.userId,
+                          displayName: winner.displayName,
+                          avatarUrl: winner.avatarUrl ?? null,
+                        }}
+                        className="game-finish__winner-avatar"
+                        iconSize={56}
+                      />
+                    )}
                     <span className="game-finish__winner-crown" aria-hidden>
                       <Crown size={22} strokeWidth={2} fill="currentColor" />
                     </span>
