@@ -28,23 +28,95 @@ export function formatWinRate(wins: number, gamesPlayed: number): string {
   return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`
 }
 
+function normalizeSoloLeaderboardRow(
+  row: Record<string, unknown> | null | undefined,
+): SoloProfileStats {
+  if (!row) return { ...EMPTY_SOLO }
+
+  const bestScore = parseNonNegativeInt(row.best_score)
+  let gamesPlayed = parseNonNegativeInt(row.games_played)
+  // Before games_played existed, a leaderboard row still meant a finished solo run.
+  if (gamesPlayed === 0 && bestScore > 0) {
+    gamesPlayed = 1
+  }
+
+  return {
+    gamesPlayed,
+    bestScore,
+    bestRoundScore: parseNonNegativeInt(row.best_round_score),
+  }
+}
+
 export async function fetchSoloProfileStats(userId: string): Promise<SoloProfileStats> {
   if (!isSupabaseConfigured || !userId) return { ...EMPTY_SOLO }
 
   const supabase = getSupabase()
-  const { data, error } = await supabase
+  const full = await supabase
     .from('solo_leaderboard')
     .select('games_played, best_score, best_round_score')
     .eq('user_id', userId)
     .maybeSingle()
 
-  if (error || !data) return { ...EMPTY_SOLO }
-
-  return {
-    gamesPlayed: parseNonNegativeInt(data.games_played),
-    bestScore: parseNonNegativeInt(data.best_score),
-    bestRoundScore: parseNonNegativeInt(data.best_round_score),
+  if (!full.error && full.data) {
+    return normalizeSoloLeaderboardRow(full.data as Record<string, unknown>)
   }
+
+  const legacy = await supabase
+    .from('solo_leaderboard')
+    .select('games_played, best_score')
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (!legacy.error && legacy.data) {
+    return normalizeSoloLeaderboardRow({
+      ...(legacy.data as Record<string, unknown>),
+      best_round_score: 0,
+    })
+  }
+
+  const minimal = await supabase
+    .from('solo_leaderboard')
+    .select('best_score')
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (!minimal.error && minimal.data) {
+    return normalizeSoloLeaderboardRow({
+      ...(minimal.data as Record<string, unknown>),
+      games_played: 0,
+      best_round_score: 0,
+    })
+  }
+
+  return { ...EMPTY_SOLO }
+}
+
+async function countFinishedMultiplayerGames(userId: string): Promise<number> {
+  const supabase = getSupabase()
+  const { data: guesses, error } = await supabase
+    .from('lobby_round_guesses')
+    .select('lobby_code')
+    .eq('user_id', userId)
+
+  if (error || !guesses?.length) return 0
+
+  const lobbyCodes = [
+    ...new Set(
+      guesses
+        .map((row) => (typeof row.lobby_code === 'string' ? row.lobby_code : ''))
+        .filter(Boolean),
+    ),
+  ]
+  if (lobbyCodes.length === 0) return 0
+
+  const { data: lobbies, error: lobbyError } = await supabase
+    .from('lobbies')
+    .select('code')
+    .in('code', lobbyCodes)
+    .eq('game_phase', 'finished')
+
+  if (lobbyError || !lobbies) return 0
+  return lobbies.length
 }
 
 export async function fetchMultiplayerProfileStats(
@@ -65,8 +137,23 @@ export async function fetchMultiplayerProfileStats(
       .eq('rank', 1),
   ])
 
-  return {
-    gamesPlayed: gamesResult.error ? 0 : (gamesResult.count ?? 0),
-    wins: winsResult.error ? 0 : (winsResult.count ?? 0),
+  let gamesPlayed = gamesResult.error ? 0 : (gamesResult.count ?? 0)
+  if (gamesPlayed === 0) {
+    gamesPlayed = await countFinishedMultiplayerGames(userId)
   }
+
+  const wins = winsResult.error ? 0 : (winsResult.count ?? 0)
+
+  return { gamesPlayed, wins }
+}
+
+/** True if the player has at least one finished solo or multiplayer game. */
+export function hasPlayedFirstGame(stats: {
+  solo: SoloProfileStats
+  multi: MultiplayerProfileStats
+}): boolean {
+  if (stats.solo.gamesPlayed >= 1) return true
+  if (stats.multi.gamesPlayed >= 1) return true
+  if (stats.multi.wins >= 1) return true
+  return false
 }

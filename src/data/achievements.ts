@@ -1,5 +1,5 @@
 import type { User } from '@supabase/supabase-js'
-import type { MultiplayerProfileStats, SoloProfileStats } from '../utils/profileStatsApi'
+import { hasPlayedFirstGame, type MultiplayerProfileStats, type SoloProfileStats } from '../utils/profileStatsApi'
 import { MAX_POINTS_PER_ROUND } from '../utils/geo'
 
 /**
@@ -72,12 +72,7 @@ export function getUnlockedAchievementIds(
   if (Number.isFinite(bestRound) && bestRound === MAX_POINTS_PER_ROUND) {
     unlocked.add('score-5k')
   }
-  const soloGames = Number(stats.solo.gamesPlayed)
-  const multiGames = Number(stats.multi.gamesPlayed)
-  if (
-    (Number.isFinite(soloGames) && soloGames >= 1) ||
-    (Number.isFinite(multiGames) && multiGames >= 1)
-  ) {
+  if (hasPlayedFirstGame(stats)) {
     unlocked.add('first-game')
   }
   const wins = Number(stats.multi.wins)
