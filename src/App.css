@@ -2724,7 +2724,9 @@
 }
 
 .profile-achievement--earned .profile-achievement__media {
+  opacity: 1;
   filter: drop-shadow(0 4px 12px rgba(232, 185, 35, 0.35));
+  -webkit-filter: drop-shadow(0 4px 12px rgba(232, 185, 35, 0.35));
 }
 
 .profile-achievement__image {
@@ -2733,13 +2735,22 @@
   object-fit: contain;
 }
 
+.profile-achievement--earned .profile-achievement__image {
+  filter: none;
+  -webkit-filter: none;
+  opacity: 1;
+}
+
 .profile-achievement--locked .profile-achievement__media {
-  filter: grayscale(1) saturate(0) brightness(0.9);
-  opacity: 0.45;
+  opacity: 1;
+  filter: none;
+  -webkit-filter: none;
 }
 
 .profile-achievement--locked .profile-achievement__image {
-  opacity: 1;
+  filter: grayscale(1) saturate(0) brightness(0.9);
+  -webkit-filter: grayscale(1) saturate(0) brightness(0.9);
+  opacity: 0.55;
 }
 
 .profile-achievement__caption {
@@ -2860,6 +2871,7 @@
 
 .achievement-badge-modal__badge--earned {
   filter: drop-shadow(0 8px 24px rgba(232, 185, 35, 0.45));
+  -webkit-filter: drop-shadow(0 8px 24px rgba(232, 185, 35, 0.45));
 }
 
 .achievement-badge-modal__image {
@@ -2868,10 +2880,17 @@
   object-fit: contain;
 }
 
+.achievement-badge-modal__badge--earned .achievement-badge-modal__image {
+  filter: none;
+  -webkit-filter: none;
+  opacity: 1;
+}
+
 .achievement-badge-modal__badge:not(.achievement-badge-modal__badge--earned)
   .achievement-badge-modal__image {
   opacity: 0.35;
   filter: grayscale(1);
+  -webkit-filter: grayscale(1);
 }
 
 .achievement-badge-modal__title {

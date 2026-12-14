@@ -3,7 +3,6 @@ import { AchievementBadgeModal } from './AchievementBadgeModal'
 import {
   ACHIEVEMENTS,
   getUnlockedAchievementIds,
-  INSTANT_ACHIEVEMENT_IDS,
   type AchievementDefinition,
   type AchievementStats,
 } from '../data/achievements'
@@ -38,23 +37,24 @@ export function ProfileAchievementsSection({
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    setStats(EMPTY_STATS)
-    void Promise.all([fetchSoloProfileStats(userId), fetchMultiplayerProfileStats(userId)]).then(
-      ([solo, multi]) => {
+    void Promise.all([fetchSoloProfileStats(userId), fetchMultiplayerProfileStats(userId)])
+      .then(([solo, multi]) => {
         if (cancelled) return
         setStats({ solo, multi })
-        setLoading(false)
-      },
-    )
+      })
+      .catch(() => {
+        // Keep prior stats on error so earned badges stay styled correctly.
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
     return () => {
       cancelled = true
     }
   }, [userId, refreshKey])
 
-  const unlockedIds = getUnlockedAchievementIds(loading ? EMPTY_STATS : stats, user)
-  const isEarned = (achievementId: string) =>
-    unlockedIds.has(achievementId) &&
-    (!loading || INSTANT_ACHIEVEMENT_IDS.has(achievementId))
+  const unlockedIds = getUnlockedAchievementIds(stats, user)
+  const isEarned = (achievementId: string) => unlockedIds.has(achievementId)
   const earnedCount = ACHIEVEMENTS.filter((item) => isEarned(item.id)).length
 
   return (
