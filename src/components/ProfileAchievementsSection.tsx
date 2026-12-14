@@ -3,12 +3,22 @@ import { AchievementBadgeModal } from './AchievementBadgeModal'
 import {
   ACHIEVEMENTS,
   getUnlockedAchievementIds,
+  INSTANT_ACHIEVEMENT_IDS,
   type AchievementDefinition,
+  type AchievementStats,
 } from '../data/achievements'
 import type { User } from '@supabase/supabase-js'
-import { fetchSoloProfileStats, type SoloProfileStats } from '../utils/profileStatsApi'
+import {
+  fetchMultiplayerProfileStats,
+  fetchSoloProfileStats,
+  type MultiplayerProfileStats,
+  type SoloProfileStats,
+} from '../utils/profileStatsApi'
 
 const EMPTY_SOLO: SoloProfileStats = { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0 }
+const EMPTY_MULTI: MultiplayerProfileStats = { gamesPlayed: 0, wins: 0 }
+
+const EMPTY_STATS: AchievementStats = { solo: EMPTY_SOLO, multi: EMPTY_MULTI }
 
 type ProfileAchievementsSectionProps = {
   user: User
@@ -21,27 +31,30 @@ export function ProfileAchievementsSection({
 }: ProfileAchievementsSectionProps) {
   const userId = user.id
   const [loading, setLoading] = useState(true)
-  const [solo, setSolo] = useState<SoloProfileStats>(EMPTY_SOLO)
+  const [stats, setStats] = useState<AchievementStats>(EMPTY_STATS)
   const [focusedAchievement, setFocusedAchievement] =
     useState<AchievementDefinition | null>(null)
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    setSolo(EMPTY_SOLO)
-    void fetchSoloProfileStats(userId).then((stats) => {
-      if (cancelled) return
-      setSolo(stats)
-      setLoading(false)
-    })
+    setStats(EMPTY_STATS)
+    void Promise.all([fetchSoloProfileStats(userId), fetchMultiplayerProfileStats(userId)]).then(
+      ([solo, multi]) => {
+        if (cancelled) return
+        setStats({ solo, multi })
+        setLoading(false)
+      },
+    )
     return () => {
       cancelled = true
     }
   }, [userId, refreshKey])
 
-  const unlockedIds = getUnlockedAchievementIds(loading ? EMPTY_SOLO : solo, user)
+  const unlockedIds = getUnlockedAchievementIds(loading ? EMPTY_STATS : stats, user)
   const isEarned = (achievementId: string) =>
-    unlockedIds.has(achievementId) && (!loading || achievementId === 'day-1')
+    unlockedIds.has(achievementId) &&
+    (!loading || INSTANT_ACHIEVEMENT_IDS.has(achievementId))
   const earnedCount = ACHIEVEMENTS.filter((item) => isEarned(item.id)).length
 
   return (

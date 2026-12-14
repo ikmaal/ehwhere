@@ -2650,10 +2650,10 @@
 }
 
 .profile-achievements {
-  width: 100%;
-  max-width: 320px;
-  margin-top: 28px;
-  text-align: left;
+  width: min(100%, 320px);
+  margin: 28px auto 0;
+  align-self: center;
+  text-align: center;
 }
 
 .profile-achievements__header {
@@ -2683,6 +2683,7 @@
 .profile-achievements__grid {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
   margin: 0;
   padding: 0;
