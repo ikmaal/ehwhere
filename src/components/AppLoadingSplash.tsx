@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react'
 
-const splashVideoUrl = `${import.meta.env.BASE_URL}ehwhere_animated.webm`
+const assetBase = import.meta.env.BASE_URL
+/** MP4 with a solid white background — preferred on iOS / mobile (no WebM alpha black matte). */
+const splashVideoMp4Url = `${assetBase}ehwhere_animated.mp4`
+const splashVideoWebmUrl = `${assetBase}ehwhere_animated.webm`
 
 /** Skip the intro and play from this timestamp (seconds). */
 const SPLASH_START_SECONDS = 3
@@ -71,16 +74,20 @@ export function AppLoadingSplash({ onAnimationComplete }: AppLoadingSplashProps)
   return (
     <div className="phone">
       <main className="screen screen--app-splash" aria-busy="true" aria-label="Loading app">
-        <video
-          ref={videoRef}
-          className="app-splash__video"
-          src={splashVideoUrl}
-          autoPlay
-          muted
-          playsInline
-          preload="auto"
-          aria-hidden
-        />
+        <div className="app-splash__video-frame">
+          <video
+            ref={videoRef}
+            className="app-splash__video"
+            autoPlay
+            muted
+            playsInline
+            preload="auto"
+            aria-hidden
+          >
+            <source src={splashVideoMp4Url} type="video/mp4" />
+            <source src={splashVideoWebmUrl} type="video/webm" />
+          </video>
+        </div>
       </main>
     </div>
   )
