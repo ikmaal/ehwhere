@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import './App.css'
+import { AppBootGate } from './components/AppBootGate'
 import { AuthProvider } from './contexts/AuthContext'
 import { PublicProfileProvider } from './contexts/PublicProfileContext'
 import { AppShell } from './components/AppShell'
@@ -33,6 +34,7 @@ export default function App() {
   return (
     <BrowserRouter basename={routerBasename}>
       <AuthProvider>
+        <AppBootGate>
         <PublicProfileProvider>
         <Routes>
           <Route path="/" element={<WelcomePage />} />
@@ -54,6 +56,7 @@ export default function App() {
           <Route path="/game" element={<GamePageRoute />} />
         </Routes>
         </PublicProfileProvider>
+        </AppBootGate>
       </AuthProvider>
     </BrowserRouter>
   )

@@ -2356,12 +2356,17 @@
   object-fit: contain;
 }
 
+.phone > .screen.screen--app-splash {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+
 .screen--app-splash {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
   min-height: 100%;
   padding: 24px;
   background: var(--bg, #ffffff);
@@ -2378,17 +2383,13 @@
 
 .app-splash__video {
   display: block;
-  width: min(42vw, 140px);
-  max-height: 28vh;
-  object-fit: contain;
-}
-
-.app-splash__label {
+  flex-shrink: 0;
+  width: min(36vw, 140px);
+  height: auto;
+  max-height: min(28vh, 160px);
   margin: 0;
-  font-family: 'Plus Jakarta Sans', var(--font);
-  font-size: 14px;
-  font-weight: 600;
-  color: #9299a3;
+  object-fit: contain;
+  object-position: center;
 }
 
 .screen--app-error {
