@@ -14,6 +14,8 @@ import { LobbyPage } from './pages/LobbyPage'
 import { LeaderboardPage } from './pages/LeaderboardPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { ProfileSettingsPage } from './pages/ProfileSettingsPage'
+import { FeedbackPage } from './pages/FeedbackPage'
+import { FeedbackInboxPage } from './pages/FeedbackInboxPage'
 import { SignUpPage } from './pages/SignUpPage'
 import { SoloPage } from './pages/SoloPage'
 import { GamePage } from './pages/GamePage'
@@ -48,6 +50,8 @@ export default function App() {
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/profile/settings" element={<ProfileSettingsPage />} />
+              <Route path="/profile/feedback" element={<FeedbackPage />} />
+              <Route path="/profile/feedback/inbox" element={<FeedbackInboxPage />} />
               <Route path="/solo" element={<SoloPage />} />
             </Route>
           </Route>

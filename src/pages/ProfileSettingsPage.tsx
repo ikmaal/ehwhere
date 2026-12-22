@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LogOut, MessageSquare, Inbox } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ProfileEditModal } from '../components/ProfileEditModal'
 import { UserAvatar } from '../components/UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl, getDisplayName, isGuestUser } from '../utils/auth'
+import { canViewFeedbackInbox } from '../utils/feedbackApi'
 
 export function ProfileSettingsPage() {
   const navigate = useNavigate()
@@ -30,6 +31,7 @@ export function ProfileSettingsPage() {
 
   const displayName = getDisplayName(user)
   const avatarUrl = getAvatarUrl(user)
+  const showFeedbackInbox = canViewFeedbackInbox(user)
 
   return (
     <main className="screen screen--profile-settings screen--with-nav">
@@ -71,6 +73,44 @@ export function ProfileSettingsPage() {
             </button>
           </div>
           <p className="settings-section__footnote">Update your display name and avatar.</p>
+        </section>
+
+        <section className="settings-section" aria-labelledby="settings-support-heading">
+          <h2 id="settings-support-heading" className="settings-section__label">
+            Support
+          </h2>
+          <div className="settings-card">
+            <button
+              type="button"
+              className="settings-row settings-row--icon-only"
+              onClick={() => navigate('/profile/feedback')}
+            >
+              <span className="settings-row__icon" aria-hidden>
+                <MessageSquare size={20} strokeWidth={2} />
+              </span>
+              <span className="settings-row__content">
+                <span className="settings-row__title">Any feedback?</span>
+                <span className="settings-row__hint">Share ideas or report issues</span>
+              </span>
+              <ChevronRight className="settings-row__chevron" size={18} strokeWidth={2} aria-hidden />
+            </button>
+            {showFeedbackInbox ? (
+              <button
+                type="button"
+                className="settings-row settings-row--icon-only settings-row--bordered"
+                onClick={() => navigate('/profile/feedback/inbox')}
+              >
+                <span className="settings-row__icon" aria-hidden>
+                  <Inbox size={20} strokeWidth={2} />
+                </span>
+                <span className="settings-row__content">
+                  <span className="settings-row__title">Feedback inbox</span>
+                  <span className="settings-row__hint">View submissions from players</span>
+                </span>
+                <ChevronRight className="settings-row__chevron" size={18} strokeWidth={2} aria-hidden />
+              </button>
+            ) : null}
+          </div>
         </section>
 
         <footer className="settings-footer">

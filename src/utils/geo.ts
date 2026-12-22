@@ -18,10 +18,18 @@ export function distanceMeters(
 
 export const MAX_POINTS_PER_ROUND = 5000
 
+/** Guesses at or inside this radius (meters) earn full round points. */
+export const PERFECT_ROUND_RADIUS_M = 10
+
+const SCORE_DECAY_SCALE_M = 1492.7
+
 /** GeoGuessr-style score from distance in meters (max 5,000). */
 export function scoreFromDistance(distanceM: number): number {
   if (!Number.isFinite(distanceM) || distanceM < 0) return 0
-  const points = MAX_POINTS_PER_ROUND * Math.exp(-distanceM / 1492.7)
+  if (distanceM <= PERFECT_ROUND_RADIUS_M) return MAX_POINTS_PER_ROUND
+  const beyondPerfectM = distanceM - PERFECT_ROUND_RADIUS_M
+  const points =
+    MAX_POINTS_PER_ROUND * Math.exp(-beyondPerfectM / SCORE_DECAY_SCALE_M)
   return Math.round(Math.max(0, Math.min(MAX_POINTS_PER_ROUND, points)))
 }
 

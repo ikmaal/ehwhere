@@ -5,7 +5,7 @@ import {
   type MultiplayerProfileStats,
   type SoloProfileStats,
 } from '../utils/profileStatsApi'
-import { MAX_POINTS_PER_ROUND } from '../utils/geo'
+import { MAX_POINTS_PER_ROUND, PERFECT_ROUND_RADIUS_M } from '../utils/geo'
 /**
  * Registered or guest accounts created before this moment (UTC) earn Day 1.
  * Sign-ups on or after this instant do not.
@@ -68,7 +68,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   {
     id: 'score-5k',
     title: '5K Club',
-    description: `Score ${MAX_POINTS_PER_ROUND.toLocaleString()} points in a single solo round (perfect guess)`,
+    description: `Score ${MAX_POINTS_PER_ROUND.toLocaleString()} points in a single solo round (within ${PERFECT_ROUND_RADIUS_M} m)`,
     imageUrl: `${badgeBase}ehwhere_5k.png`,
   },
   {

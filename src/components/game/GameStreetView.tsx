@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { LocateFixed } from 'lucide-react'
 import type { SingaporeLocation } from '../../data/singaporeLocations'
 import { loadGoogleMapsScript } from '../../utils/googleMaps'
 import {
@@ -16,6 +17,14 @@ import { GameAerialView } from './GameAerialView'
 const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY
 
 type ViewMode = 'loading' | 'street' | 'aerial'
+
+type RoundStartView = {
+  pano: string
+  lat: number
+  lng: number
+  heading: number
+  pitch: number
+}
 
 type GameStreetViewProps = {
   location: SingaporeLocation
@@ -49,7 +58,19 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
   const panoramaRef = useRef<InstanceType<typeof google.maps.StreetViewPanorama> | null>(null)
   const motionUnbindRef = useRef<(() => void) | null>(null)
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
+  const roundStartRef = useRef<RoundStartView | null>(null)
   const [mode, setMode] = useState<ViewMode>(mapsApiKey ? 'loading' : 'aerial')
+
+  const resetToRoundStart = useCallback(() => {
+    const panorama = panoramaRef.current
+    const start = roundStartRef.current
+    if (!panorama || !start) return
+
+    panorama.setPano(start.pano)
+    panorama.setPosition({ lat: start.lat, lng: start.lng })
+    panorama.setPov({ heading: start.heading, pitch: start.pitch })
+    scheduleStreetViewMotionDisabled(panorama)
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -101,6 +122,7 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
         }
 
         setMode('loading')
+        roundStartRef.current = null
 
         const heading = streetViewHeading(location, viewVariant)
         const service = new google.maps.StreetViewService()
@@ -123,6 +145,14 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
         panorama.setPosition({ lat: snap.lat, lng: snap.lng })
         panorama.setPov({ heading, pitch: 0 })
         scheduleStreetViewMotionDisabled(panorama)
+
+        roundStartRef.current = {
+          pano: snap.pano,
+          lat: snap.lat,
+          lng: snap.lng,
+          heading,
+          pitch: 0,
+        }
 
         const ready = await waitForStreetViewPanoramaReady(panorama)
         if (cancelled) return
@@ -162,6 +192,17 @@ export function GameStreetView({ location, viewVariant = 0 }: GameStreetViewProp
         className="game-street__pano"
         aria-hidden={mode === 'aerial'}
       />
+      {mode === 'street' ? (
+        <button
+          type="button"
+          className="game-street__reset-start"
+          aria-label="Back to starting position"
+          title="Back to start"
+          onClick={resetToRoundStart}
+        >
+          <LocateFixed size={20} strokeWidth={2.25} aria-hidden />
+        </button>
+      ) : null}
       {mode === 'aerial' ? <GameAerialView location={location} /> : null}
       {mode === 'loading' ? <p className="game-street__loading">Loading Street View…</p> : null}
     </div>
