@@ -50,6 +50,7 @@ export function VsQueuePage() {
   const startingRef = useRef(false)
   const waitStartedAtRef = useRef(Date.now())
   const [waitSeconds, setWaitSeconds] = useState(0)
+  const [hostStarting, setHostStarting] = useState(false)
 
   const enterGame = useCallback(
     (room: LobbyRoom) => {
@@ -180,9 +181,22 @@ export function VsQueuePage() {
 
   useEffect(() => {
     const match = matchRef.current
-    if (phase !== 'matched' || !match || !user) return
+    if (phase !== 'matched' && phase !== 'starting') return
+    if (!match || !user) return
 
     let cancelled = false
+
+    const tryEnterPlayingRoom = async (code: string) => {
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        if (cancelled || launchedRef.current) return
+        const room = await fetchLobbyRoom(code)
+        if (room?.status === 'playing' && room.locationIds?.length) {
+          enterGame(room)
+          return
+        }
+        await new Promise((r) => window.setTimeout(r, 250))
+      }
+    }
 
     const maybeStart = async () => {
       if (startingRef.current || launchedRef.current) return
@@ -200,18 +214,23 @@ export function VsQueuePage() {
       if (!allActiveLobbyMembersReady(members, room.hostId)) return
 
       startingRef.current = true
-      setPhase('starting')
-      const locationIds = await locationIdsForRoundsAsync(RANKED_ROUNDS)
-      const startError = await startOnlineGame(match.lobbyCode, user.id, locationIds)
-      startingRef.current = false
+      setHostStarting(true)
+      let startError: string | null = null
+      try {
+        const locationIds = await locationIdsForRoundsAsync(RANKED_ROUNDS)
+        if (cancelled) return
+        startError = await startOnlineGame(match.lobbyCode, user.id, locationIds)
+      } finally {
+        startingRef.current = false
+        setHostStarting(false)
+      }
       if (cancelled) return
       if (startError) {
         setError(startError)
         setPhase('error')
         return
       }
-      const started = await fetchLobbyRoom(match.lobbyCode)
-      if (started) enterGame(started)
+      await tryEnterPlayingRoom(match.lobbyCode)
     }
 
     const unsub = subscribeLobbyRoom(match.lobbyCode, {
@@ -244,6 +263,7 @@ export function VsQueuePage() {
     if (!user) return
     setError(null)
     setPhase('joining')
+    setHostStarting(false)
     inQueueOnlyRef.current = true
     matchRef.current = null
     clearActiveGame()
@@ -350,7 +370,7 @@ export function VsQueuePage() {
             Classic · {RANKED_ROUNDS} rounds · {RANKED_TIME_MINUTES} min each
           </p>
           <p className="vs-queue__starting">
-            {phase === 'starting' ? 'Starting game…' : 'Getting ready…'}
+            {phase === 'starting' || hostStarting ? 'Starting game…' : 'Getting ready…'}
           </p>
         </section>
       ) : null}
