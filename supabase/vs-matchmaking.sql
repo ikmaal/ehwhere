@@ -81,7 +81,7 @@ declare
   chars constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   attempt integer;
   suffix text;
-  code text;
+  v_new_code text;
   i integer;
 begin
   for attempt in 1..12 loop
@@ -89,9 +89,11 @@ begin
     for i in 1..3 loop
       suffix := suffix || substr(chars, 1 + floor(random() * length(chars))::int, 1);
     end loop;
-    code := 'EHW' || suffix;
-    if not exists (select 1 from public.lobbies l where l.code = code) then
-      return code;
+    v_new_code := 'EHW' || suffix;
+    if not exists (
+      select 1 from public.lobbies l where l.code = v_new_code
+    ) then
+      return v_new_code;
     end if;
   end loop;
   raise exception 'Could not allocate lobby code';
@@ -465,7 +467,7 @@ begin
     raise exception 'Not authenticated';
   end if;
 
-  select * into v_lobby from public.lobbies where code = v_code;
+  select * into v_lobby from public.lobbies l where l.code = v_code;
   if not found then
     raise exception 'Lobby not found';
   end if;
@@ -568,11 +570,11 @@ begin
     updated_at = now()
   where user_id = v_id_b;
 
-  update public.lobbies
+  update public.lobbies l
   set vs_elo_applied_at = now(),
       vs_elo_result = v_result
-  where code = v_code
-    and vs_elo_applied_at is null;
+  where l.code = v_code
+    and l.vs_elo_applied_at is null;
 
   if not found then
     select l.vs_elo_result into v_result
