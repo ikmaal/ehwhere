@@ -1,6 +1,7 @@
 import type { User } from '@supabase/supabase-js'
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
 import { getAvatarUrl, getDisplayName } from './auth'
+import { fetchLobbyMembers } from './lobbyApi'
 import { normalizeLobbyCode } from './lobby'
 
 export type VsOpponentPreview = {
@@ -61,11 +62,16 @@ export type ApplyVsEloResult = {
   alreadyApplied?: boolean
 }
 
-const VS_QUEUE_POLL_MS = 2000
+const VS_QUEUE_POLL_MS = 1200
 
 function parseOpponent(raw: Record<string, unknown> | null | undefined): VsOpponentPreview | null {
   if (!raw || typeof raw !== 'object') return null
-  const userId = typeof raw.user_id === 'string' ? raw.user_id : ''
+  const userId =
+    typeof raw.user_id === 'string'
+      ? raw.user_id
+      : raw.user_id != null
+        ? String(raw.user_id)
+        : ''
   if (!userId) return null
   return {
     userId,
@@ -73,6 +79,13 @@ function parseOpponent(raw: Record<string, unknown> | null | undefined): VsOppon
     avatarUrl: typeof raw.avatar_url === 'string' ? raw.avatar_url : null,
     elo: typeof raw.elo === 'number' ? raw.elo : Number(raw.elo) || 1000,
   }
+}
+
+const PLACEHOLDER_OPPONENT: VsOpponentPreview = {
+  userId: '',
+  displayName: 'Player',
+  avatarUrl: null,
+  elo: 1000,
 }
 
 function parseQueueStatus(data: Record<string, unknown>): VsQueueStatus {
@@ -84,7 +97,7 @@ function parseQueueStatus(data: Record<string, unknown>): VsQueueStatus {
     const lobbyCode =
       typeof data.lobby_code === 'string' ? normalizeLobbyCode(data.lobby_code) : ''
     const opponent = parseOpponent(data.opponent as Record<string, unknown>)
-    if (!lobbyCode || !opponent) {
+    if (!lobbyCode) {
       return { status: 'waiting', yourElo }
     }
     return {
@@ -92,7 +105,7 @@ function parseQueueStatus(data: Record<string, unknown>): VsQueueStatus {
       yourElo,
       lobbyCode,
       isHost: data.is_host === true,
-      opponent,
+      opponent: opponent ?? { ...PLACEHOLDER_OPPONENT },
     }
   }
 
@@ -187,6 +200,69 @@ export function pollQueueStatus(
   return () => {
     stopped = true
     window.clearInterval(id)
+  }
+}
+
+/** Fill opponent when poll returns matched before lobby_members are readable. */
+export async function resolveMatchedQueueStatus(
+  status: VsQueueMatched,
+  currentUserId: string,
+): Promise<VsQueueMatched> {
+  if (status.opponent.userId) return status
+
+  const members = await fetchLobbyMembers(status.lobbyCode)
+  const opponentMember = members.find((m) => m.userId !== currentUserId)
+  if (!opponentMember) return status
+
+  const eloRow = await fetchPlayerElo(opponentMember.userId)
+  return {
+    ...status,
+    opponent: {
+      userId: opponentMember.userId,
+      displayName: opponentMember.displayName,
+      avatarUrl: opponentMember.avatarUrl,
+      elo: eloRow?.elo ?? 1000,
+    },
+  }
+}
+
+export function subscribeVsQueue(
+  userId: string,
+  onUpdate: (status: VsQueueStatus) => void,
+): () => void {
+  if (!isSupabaseConfigured || !userId) return () => {}
+
+  const supabase = getSupabase()
+  const refresh = () => {
+    void pollVsQueueStatus().then(onUpdate)
+  }
+
+  const channel = supabase
+    .channel(`vs-queue:${userId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'vs_queue',
+        filter: `user_id=eq.${userId}`,
+      },
+      refresh,
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'vs_queue',
+        filter: `user_id=eq.${userId}`,
+      },
+      refresh,
+    )
+    .subscribe()
+
+  return () => {
+    void supabase.removeChannel(channel)
   }
 }
 

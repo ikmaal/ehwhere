@@ -27,6 +27,9 @@ import {
   joinVsQueue,
   leaveVsQueue,
   pollQueueStatus,
+  pollVsQueueStatus,
+  resolveMatchedQueueStatus,
+  subscribeVsQueue,
   type VsQueueMatched,
   type VsQueueStatus,
 } from '../utils/vsMatchmakingApi'
@@ -110,16 +113,48 @@ export function VsQueuePage() {
   }, [isFinding])
 
   useEffect(() => {
-    if (phase !== 'waiting') return
-    return pollQueueStatus((status) => {
-      setQueueStatus(status)
+    if (!user?.id || !isFinding) return
+
+    let cancelled = false
+
+    const applyStatus = (status: VsQueueStatus) => {
+      if (cancelled) return
       if (status.status === 'matched') {
-        matchRef.current = status
-        inQueueOnlyRef.current = false
-        setPhase('matched')
+        void (async () => {
+          let matched: VsQueueMatched = status
+          if (!matched.opponent.userId) {
+            matched = await resolveMatchedQueueStatus(matched, user.id)
+          }
+          if (cancelled) return
+          matchRef.current = matched
+          inQueueOnlyRef.current = false
+          setQueueStatus(matched)
+          setPhase('matched')
+        })()
+        return
       }
-    })
-  }, [phase])
+      if (status.status === 'waiting') {
+        setQueueStatus(status)
+        setPhase((p) => (p === 'joining' ? 'waiting' : p))
+      }
+    }
+
+    const stopPoll = pollQueueStatus(applyStatus)
+    const stopRealtime = subscribeVsQueue(user.id, applyStatus)
+
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      void pollVsQueueStatus().then(applyStatus)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      cancelled = true
+      stopPoll()
+      stopRealtime()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [user?.id, isFinding])
 
   useEffect(() => {
     const match = matchRef.current
