@@ -62,7 +62,7 @@ export type ApplyVsEloResult = {
   alreadyApplied?: boolean
 }
 
-const VS_QUEUE_POLL_MS = 1200
+const VS_QUEUE_POLL_MS = 800
 
 function parseOpponent(raw: Record<string, unknown> | null | undefined): VsOpponentPreview | null {
   if (!raw || typeof raw !== 'object') return null
@@ -174,24 +174,77 @@ export async function leaveVsQueue(): Promise<string | null> {
   return error?.message ?? null
 }
 
-export async function pollVsQueueStatus(): Promise<VsQueueStatus> {
-  if (!isSupabaseConfigured) return { status: 'idle', yourElo: 1000 }
+async function buildMatchedFromLobby(userId: string, lobbyCodeRaw: string): Promise<VsQueueMatched> {
+  const lobbyCode = normalizeLobbyCode(lobbyCodeRaw)
+  const [yourEloRow, members] = await Promise.all([
+    fetchPlayerElo(userId),
+    fetchLobbyMembers(lobbyCode),
+  ])
+  const me = members.find((m) => m.userId === userId)
+  const opponentMember = members.find((m) => m.userId !== userId)
+  let opponent: VsOpponentPreview = { ...PLACEHOLDER_OPPONENT }
+  if (opponentMember) {
+    const oppElo = await fetchPlayerElo(opponentMember.userId)
+    opponent = {
+      userId: opponentMember.userId,
+      displayName: opponentMember.displayName,
+      avatarUrl: opponentMember.avatarUrl,
+      elo: oppElo?.elo ?? 1000,
+    }
+  }
+  return {
+    status: 'matched',
+    yourElo: yourEloRow?.elo ?? 1000,
+    lobbyCode,
+    isHost: me?.isHost === true,
+    opponent,
+  }
+}
+
+/** Prefer reading vs_queue row (RLS) so the waiting player sees match without relying on RPC alone. */
+export async function pollVsQueueStatus(userId: string): Promise<VsQueueStatus> {
+  if (!isSupabaseConfigured || !userId) return { status: 'idle', yourElo: 1000 }
 
   const supabase = getSupabase()
+
+  const { data: qRow } = await supabase
+    .from('vs_queue')
+    .select('matched_lobby_code')
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (qRow?.matched_lobby_code) {
+    const { data, error } = await supabase.rpc('get_vs_queue_status')
+    if (!error && data) {
+      const parsed = parseQueueStatus(data as Record<string, unknown>)
+      if (parsed.status === 'matched') return parsed
+    }
+    return buildMatchedFromLobby(userId, qRow.matched_lobby_code)
+  }
+
+  if (qRow) {
+    const eloRow = await fetchPlayerElo(userId)
+    return { status: 'waiting', yourElo: eloRow?.elo ?? 1000 }
+  }
+
   const { data, error } = await supabase.rpc('get_vs_queue_status')
-  if (error || !data) return { status: 'idle', yourElo: 1000 }
+  if (error || !data) {
+    const eloRow = await fetchPlayerElo(userId)
+    return { status: 'idle', yourElo: eloRow?.elo ?? 1000 }
+  }
 
   return parseQueueStatus(data as Record<string, unknown>)
 }
 
 export function pollQueueStatus(
+  userId: string,
   onUpdate: (status: VsQueueStatus) => void,
 ): () => void {
   let stopped = false
 
   const tick = () => {
     if (stopped) return
-    void pollVsQueueStatus().then(onUpdate)
+    void pollVsQueueStatus(userId).then(onUpdate)
   }
 
   tick()
@@ -234,11 +287,11 @@ export function subscribeVsQueue(
 
   const supabase = getSupabase()
   const refresh = () => {
-    void pollVsQueueStatus().then(onUpdate)
+    void pollVsQueueStatus(userId).then(onUpdate)
   }
 
   const channel = supabase
-    .channel(`vs-queue:${userId}`)
+    .channel(`vs-queue:${userId}`, { config: { broadcast: { self: false } } })
     .on(
       'postgres_changes',
       {
@@ -259,7 +312,11 @@ export function subscribeVsQueue(
       },
       refresh,
     )
-    .subscribe()
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') refresh()
+    })
+
+  refresh()
 
   return () => {
     void supabase.removeChannel(channel)

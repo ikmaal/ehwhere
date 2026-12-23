@@ -153,7 +153,7 @@ create or replace function public.get_vs_queue_status()
 returns jsonb
 language plpgsql
 security definer
-stable
+volatile
 set search_path = public
 as $$
 declare

@@ -85,11 +85,17 @@ export function VsQueuePage() {
         matchRef.current = status
         inQueueOnlyRef.current = false
         setPhase('matched')
-      } else if (status.status === 'waiting') {
-        setPhase('waiting')
       } else {
         setPhase('waiting')
       }
+
+      void pollVsQueueStatus(user.id).then((latest) => {
+        if (cancelled || latest.status !== 'matched') return
+        matchRef.current = latest
+        inQueueOnlyRef.current = false
+        setQueueStatus(latest)
+        setPhase('matched')
+      })
     })()
 
     return () => {
@@ -120,17 +126,18 @@ export function VsQueuePage() {
     const applyStatus = (status: VsQueueStatus) => {
       if (cancelled) return
       if (status.status === 'matched') {
-        void (async () => {
-          let matched: VsQueueMatched = status
-          if (!matched.opponent.userId) {
-            matched = await resolveMatchedQueueStatus(matched, user.id)
-          }
-          if (cancelled) return
-          matchRef.current = matched
-          inQueueOnlyRef.current = false
-          setQueueStatus(matched)
-          setPhase('matched')
-        })()
+        const matched: VsQueueMatched = status
+        inQueueOnlyRef.current = false
+        matchRef.current = matched
+        setQueueStatus(matched)
+        setPhase('matched')
+        if (!matched.opponent.userId) {
+          void resolveMatchedQueueStatus(matched, user.id).then((enriched) => {
+            if (cancelled) return
+            matchRef.current = enriched
+            setQueueStatus(enriched)
+          })
+        }
         return
       }
       if (status.status === 'waiting') {
@@ -139,12 +146,12 @@ export function VsQueuePage() {
       }
     }
 
-    const stopPoll = pollQueueStatus(applyStatus)
+    const stopPoll = pollQueueStatus(user.id, applyStatus)
     const stopRealtime = subscribeVsQueue(user.id, applyStatus)
 
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
-      void pollVsQueueStatus().then(applyStatus)
+      void pollVsQueueStatus(user.id).then(applyStatus)
     }
     document.addEventListener('visibilitychange', onVisible)
 
