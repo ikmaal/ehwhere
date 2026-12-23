@@ -6,7 +6,7 @@ import {
   locationFromId,
   randomHeading,
 } from './gameLocations'
-import type { LobbyNavigationState } from './lobby'
+import type { LobbyNavigationState, MatchKind } from './lobby'
 import { randomPointInSingaporePlayArea } from './singaporeBoundary'
 import { snapToStreetViewMetadata } from './streetView'
 
@@ -27,6 +27,7 @@ export type GameNavigationState = {
   locationIds?: string[]
   /** Signed-in solo run; score counts toward the global solo leaderboard. */
   soloRanked?: boolean
+  matchKind?: MatchKind
 }
 
 const ACTIVE_GAME_KEY = 'ehwhere.activeGame'
@@ -37,6 +38,7 @@ export function lobbyToGameState(lobby: LobbyNavigationState): GameNavigationSta
     timeMinutes: lobby.timeMinutes,
     gameMode: lobby.gameMode,
     code: lobby.code,
+    matchKind: lobby.matchKind,
   }
 }
 

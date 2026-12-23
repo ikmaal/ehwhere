@@ -1,8 +1,11 @@
+export type MatchKind = 'custom' | 'vs'
+
 export type LobbyNavigationState = {
   code: string
   gameMode: string
   rounds: number
   timeMinutes: number
+  matchKind?: MatchKind
 }
 
 const LOBBY_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

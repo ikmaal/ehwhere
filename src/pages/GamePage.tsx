@@ -57,6 +57,7 @@ import { recordFinishedLobbyGame } from '../utils/gameHistoryApi'
 import { submitSoloLeaderboardScore } from '../utils/soloLeaderboardApi'
 import { roundScoreComment } from '../utils/roundComments'
 import { clearActiveLobby, saveActiveLobby } from '../utils/lobby'
+import { applyVsElo, type VsEloPlayerResult } from '../utils/vsMatchmakingApi'
 
 const FINAL_COUNTDOWN_SEC = 10
 
@@ -125,8 +126,10 @@ export function GamePage() {
   const [lobbyMembers, setLobbyMembers] = useState<LobbyMember[]>([])
   const [leaderboard, setLeaderboard] = useState<PlayerTotalScore[]>([])
   const [syncError, setSyncError] = useState<string | null>(null)
+  const [vsEloChange, setVsEloChange] = useState<VsEloPlayerResult | null>(null)
 
   const currentLocation = roundLocations[roundIndex] ?? null
+  const isVsMatch = config?.matchKind === 'vs'
   const totalRounds = roundLocations.length
   const guessRef = useRef<LatLngGuess | null>(null)
   const timeLeftRef = useRef(timeLeft)
@@ -134,6 +137,7 @@ export function GamePage() {
   const roundIndexRef = useRef(roundIndex)
   const historyRecordedRef = useRef(false)
   const soloScoreRecordedRef = useRef(false)
+  const vsEloAppliedRef = useRef(false)
   const configRef = useRef(config)
   const phaseRef = useRef(phase)
 
@@ -334,6 +338,20 @@ export function GamePage() {
     historyRecordedRef.current = true
     void recordFinishedLobbyGame(config.code)
   }, [config?.code, isMultiplayer, phase])
+
+  useEffect(() => {
+    if (!isVsMatch || phase !== 'finished' || !config?.code || !user) return
+    if (vsEloAppliedRef.current) return
+    vsEloAppliedRef.current = true
+    void applyVsElo(config.code).then(({ result, error }) => {
+      if (error) {
+        setSyncError(error)
+        return
+      }
+      const mine = result?.players[user.id]
+      if (mine) setVsEloChange(mine)
+    })
+  }, [config?.code, isVsMatch, phase, user])
 
   useEffect(() => {
     if (isMultiplayer || phase !== 'finished' || !config?.soloRanked) return
@@ -589,28 +607,43 @@ export function GamePage() {
   function leaveGame() {
     if (phase === 'finished') {
       clearActiveGame()
+      if (isVsMatch) {
+        clearActiveLobby()
+        navigate('/home')
+        return
+      }
       navigate('/lobby')
       return
     }
 
-    if (isMultiplayer && config?.code && user && phase === 'playing') {
-      void markMemberAbsentUntilNextRound(config.code, user.id)
-    }
-
     if (isMultiplayer && config?.code && user) {
+      if (isVsMatch) {
+        void setLobbyMemberInLobby(config.code, user.id, true)
+        clearActiveGame()
+        clearActiveLobby()
+        navigate('/home', { replace: true, state: { stayOnHome: true } })
+        return
+      }
+
+      if (phase === 'playing') {
+        void markMemberAbsentUntilNextRound(config.code, user.id)
+      }
+
       clearActiveGame()
+      const amHost = myMember?.isHost === true || (hostId != null && user.id === hostId)
+      if (!amHost) {
+        void setLobbyMemberInLobby(config.code, user.id, true)
+        clearActiveLobby()
+        navigate('/home', { replace: true, state: { stayOnHome: true } })
+        return
+      }
+
       saveActiveLobby({
         code: config.code,
         gameMode: config.gameMode,
         rounds: config.rounds,
         timeMinutes: config.timeMinutes,
       })
-
-      const amHost = myMember?.isHost === true || (hostId != null && user.id === hostId)
-      if (!amHost) {
-        navigate('/home', { replace: true, state: { stayOnHome: true } })
-        return
-      }
     }
 
     navigate('/lobby')
@@ -816,7 +849,30 @@ export function GamePage() {
                 </ul>
               </>
             )}
-            {config?.code ? (
+            {isVsMatch && vsEloChange ? (
+              <p
+                className={`game-finish__elo${vsEloChange.delta >= 0 ? ' game-finish__elo--up' : ' game-finish__elo--down'}`}
+              >
+                ELO {vsEloChange.delta >= 0 ? '+' : ''}
+                {vsEloChange.delta}{' '}
+                <span className="game-finish__elo-detail">
+                  ({vsEloChange.old.toLocaleString()} → {vsEloChange.new.toLocaleString()})
+                </span>
+              </p>
+            ) : null}
+            {isVsMatch ? (
+              <button
+                type="button"
+                className="game-finish__btn game-finish__btn--primary"
+                onClick={() => {
+                  clearActiveGame()
+                  clearActiveLobby()
+                  navigate('/vs/queue')
+                }}
+              >
+                Find another match
+              </button>
+            ) : config?.code ? (
               <button
                 type="button"
                 className="game-finish__btn"

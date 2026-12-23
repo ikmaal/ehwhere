@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Users, Link2, ChevronRight, UserRound } from 'lucide-react'
+import { Users, Link2, ChevronRight, UserRound, Swords } from 'lucide-react'
 import { ResumeGameModal } from '../components/ResumeGameModal'
 import { useAuth } from '../contexts/AuthContext'
 import { isRegisteredUser } from '../utils/auth'
@@ -173,6 +173,32 @@ export function HomePage() {
             <span className="menu-card__body">
               <p className="menu-card__title">Solo Play</p>
               <p className="menu-card__desc">Get to the top of the leaderboard!</p>
+            </span>
+            <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
+          </button>
+
+          <button
+            type="button"
+            className="menu-card menu-card--home"
+            onClick={() => {
+              if (!isRegisteredUser(user)) {
+                navigate('/profile/sign-up', { state: { from: '/vs' } })
+                return
+              }
+              navigate('/vs')
+            }}
+          >
+            <span className="menu-card__icon menu-card__icon--mint">
+              <Swords size={22} strokeWidth={2} />
+            </span>
+            <span className="menu-card__body">
+              <div className="menu-card__title-row">
+                <p className="menu-card__title">Ranked Match</p>
+                <span className="menu-card__wip" title="Work in progress">
+                  WIP
+                </span>
+              </div>
+              <p className="menu-card__desc">1v1 matchmaking · ELO rated</p>
             </span>
             <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
           </button>

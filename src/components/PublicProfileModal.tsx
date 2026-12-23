@@ -12,6 +12,11 @@ import {
   fetchSoloProfileStats,
   formatWinRate,
 } from '../utils/profileStatsApi'
+import {
+  fetchVsProfileStats,
+  formatVsRecord,
+  type VsProfileStats,
+} from '../utils/vsMatchmakingApi'
 import { fetchProfileAccountCreatedAt } from '../utils/publicProfileApi'
 import { fetchSoloLeaderboardFirstPlaceUserId } from '../utils/soloLeaderboardApi'
 import type { UserProfilePreview } from './UserProfileAvatarTrigger'
@@ -33,6 +38,13 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
   const [stats, setStats] = useState<AchievementStats>(EMPTY_STATS)
   const [accountCreatedAt, setAccountCreatedAt] = useState<string | null>(null)
   const [season1Champion, setSeason1Champion] = useState(false)
+  const [vsStats, setVsStats] = useState<VsProfileStats>({
+    elo: 1000,
+    gamesPlayed: 0,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+  })
 
   useEffect(() => {
     ignoreBackdropCloseUntil.current = performance.now() + 400
@@ -51,13 +63,15 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
     setLoading(true)
     void (async () => {
       try {
-        const [solo, multi, createdAt] = await Promise.all([
+        const [solo, multi, vs, createdAt] = await Promise.all([
           fetchSoloProfileStats(profile.userId),
           fetchMultiplayerProfileStats(profile.userId),
+          fetchVsProfileStats(profile.userId),
           fetchProfileAccountCreatedAt(profile.userId),
         ])
         if (cancelled) return
         setStats({ solo, multi })
+        setVsStats(vs)
         setAccountCreatedAt(createdAt)
 
         if (isSeason1Ended()) {
@@ -160,6 +174,12 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
               <span className="public-profile-stat__value">{multiWinsLabel}</span>
             </div>
           </div>
+
+          {!loading && vsStats.gamesPlayed > 0 ? (
+            <p className="public-profile-card__vs-elo">
+              Ranked ELO {vsStats.elo.toLocaleString()} · {formatVsRecord(vsStats)}
+            </p>
+          ) : null}
 
           <section className="public-profile-card__achievements" aria-label="Achievements">
             {loading ? (

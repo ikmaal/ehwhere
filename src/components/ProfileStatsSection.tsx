@@ -6,8 +6,15 @@ import {
   type MultiplayerProfileStats,
   type SoloProfileStats,
 } from '../utils/profileStatsApi'
+import { fetchVsProfileStats, type VsProfileStats } from '../utils/vsMatchmakingApi'
 
-type StatsMode = 'solo' | 'multiplayer'
+type StatsMode = 'solo' | 'multiplayer' | 'ranked'
+
+const STATS_TAB_IDS: Record<StatsMode, string> = {
+  solo: 'profile-stats-tab-solo',
+  multiplayer: 'profile-stats-tab-multi',
+  ranked: 'profile-stats-tab-ranked',
+}
 
 type ProfileStatsSectionProps = {
   userId: string
@@ -40,15 +47,26 @@ export function ProfileStatsSection({ userId, refreshKey = 0 }: ProfileStatsSect
     bestRoundScore: 0,
   })
   const [multi, setMulti] = useState<MultiplayerProfileStats>({ gamesPlayed: 0, wins: 0 })
+  const [vs, setVs] = useState<VsProfileStats>({
+    elo: 1000,
+    gamesPlayed: 0,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+  })
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    void Promise.all([fetchSoloProfileStats(userId), fetchMultiplayerProfileStats(userId)]).then(
-      ([soloStats, multiStats]) => {
+    void Promise.all([
+      fetchSoloProfileStats(userId),
+      fetchMultiplayerProfileStats(userId),
+      fetchVsProfileStats(userId),
+    ]).then(([soloStats, multiStats, vsStats]) => {
         if (cancelled) return
         setSolo(soloStats)
         setMulti(multiStats)
+        setVs(vsStats)
         setLoading(false)
       },
     )
@@ -90,12 +108,27 @@ export function ProfileStatsSection({ userId, refreshKey = 0 }: ProfileStatsSect
         >
           Multiplayer
         </button>
+        <button
+          type="button"
+          role="tab"
+          id="profile-stats-tab-ranked"
+          aria-selected={mode === 'ranked'}
+          aria-controls="profile-stats-panel"
+          className={
+            mode === 'ranked'
+              ? 'profile-stats-toggle__btn profile-stats-toggle__btn--active'
+              : 'profile-stats-toggle__btn'
+          }
+          onClick={() => setMode('ranked')}
+        >
+          Ranked
+        </button>
       </div>
 
       <div
         id="profile-stats-panel"
         role="tabpanel"
-        aria-labelledby={mode === 'solo' ? 'profile-stats-tab-solo' : 'profile-stats-tab-multi'}
+        aria-labelledby={STATS_TAB_IDS[mode]}
         className="profile-stats-panel"
       >
         {mode === 'solo' ? (
@@ -111,7 +144,7 @@ export function ProfileStatsSection({ userId, refreshKey = 0 }: ProfileStatsSect
               loading={loading}
             />
           </>
-        ) : (
+        ) : mode === 'multiplayer' ? (
           <>
             <StatRow
               label="Games played"
@@ -122,6 +155,21 @@ export function ProfileStatsSection({ userId, refreshKey = 0 }: ProfileStatsSect
             <StatRow
               label="Win rate"
               value={formatWinRate(multi.wins, multi.gamesPlayed)}
+              loading={loading}
+            />
+          </>
+        ) : (
+          <>
+            <StatRow label="ELO" value={vs.elo.toLocaleString()} loading={loading} />
+            <StatRow
+              label="Games played"
+              value={String(vs.gamesPlayed)}
+              loading={loading}
+            />
+            <StatRow label="Wins" value={String(vs.wins)} loading={loading} />
+            <StatRow
+              label="Win rate"
+              value={formatWinRate(vs.wins, vs.gamesPlayed)}
               loading={loading}
             />
           </>

@@ -7,7 +7,8 @@ import { AppShell } from './components/AppShell'
 import { RequireSession } from './components/RequireSession'
 import { WelcomePage } from './pages/WelcomePage'
 import { HomePage } from './pages/HomePage'
-import { OneVsOnePage } from './pages/OneVsOnePage'
+import { RankedMatchPage } from './pages/RankedMatchPage'
+import { VsQueuePage } from './pages/VsQueuePage'
 import { CreateLobbyPage } from './pages/CreateLobbyPage'
 import { JoinLobbyPage } from './pages/JoinLobbyPage'
 import { LobbyPage } from './pages/LobbyPage'
@@ -53,10 +54,12 @@ export default function App() {
               <Route path="/profile/feedback" element={<FeedbackPage />} />
               <Route path="/profile/feedback/inbox" element={<FeedbackInboxPage />} />
               <Route path="/solo" element={<SoloPage />} />
+              <Route path="/vs" element={<RankedMatchPage />} />
+              <Route path="/vs/queue" element={<VsQueuePage />} />
             </Route>
           </Route>
           <Route path="/profile/sign-up" element={<SignUpPage />} />
-          <Route path="/1v1" element={<OneVsOnePage />} />
+          <Route path="/1v1" element={<RankedMatchPage />} />
           <Route path="/game" element={<GamePageRoute />} />
         </Routes>
         </PublicProfileProvider>

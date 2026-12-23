@@ -8,6 +8,7 @@ import {
   normalizeLobbyCode,
   saveActiveLobby,
   type LobbyNavigationState,
+  type MatchKind,
 } from './lobby'
 
 export type LobbyMember = {
@@ -33,6 +34,9 @@ export type LobbyRoom = LobbyNavigationState & {
   gameStartedAt: string | null
 }
 
+const LOBBY_ROOM_COLUMNS =
+  'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase, current_round_started_at, started_at, match_kind'
+
 type LobbyRow = {
   code: string
   host_id: string
@@ -45,6 +49,11 @@ type LobbyRow = {
   game_phase: 'playing' | 'finished'
   current_round_started_at: string | null
   started_at: string | null
+  match_kind?: MatchKind | null
+}
+
+function rowMatchKind(value: unknown): MatchKind {
+  return value === 'vs' ? 'vs' : 'custom'
 }
 
 type LobbyMemberRow = {
@@ -72,6 +81,7 @@ function rowToRoom(row: LobbyRow): LobbyRoom {
     gameMode: row.game_mode,
     rounds: row.rounds,
     timeMinutes: row.time_minutes,
+    matchKind: rowMatchKind(row.match_kind),
     status: row.status,
     locationIds: row.location_ids,
     currentRound: row.current_round ?? 0,
@@ -195,9 +205,7 @@ export async function fetchLobbyRoom(code: string): Promise<LobbyRoom | null> {
   const normalized = normalizeLobbyCode(code)
   const { data, error } = await supabase
     .from('lobbies')
-    .select(
-      'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase, current_round_started_at, started_at',
-    )
+    .select(LOBBY_ROOM_COLUMNS)
     .eq('code', normalized)
     .maybeSingle()
 
@@ -575,9 +583,7 @@ export async function createOnlineLobby(
         time_minutes: settings.timeMinutes,
         status: 'waiting',
       })
-      .select(
-      'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase, current_round_started_at, started_at',
-    )
+      .select(LOBBY_ROOM_COLUMNS)
       .single()
 
     if (error) {
@@ -826,6 +832,7 @@ export function lobbyRoomToNavigation(room: LobbyRoom): LobbyNavigationState {
     gameMode: room.gameMode,
     rounds: room.rounds,
     timeMinutes: room.timeMinutes,
+    matchKind: room.matchKind ?? 'custom',
   }
 }
 

@@ -1,0 +1,333 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { RotatingEarthGlobe } from '../components/RotatingEarthGlobe'
+import { UserAvatar } from '../components/UserAvatar'
+import { useAuth } from '../contexts/AuthContext'
+import { getAvatarUrl, isRegisteredUser } from '../utils/auth'
+import { isSupabaseConfigured } from '../lib/supabase'
+import {
+  allActiveLobbyMembersReady,
+  fetchLobbyMembers,
+  fetchLobbyRoom,
+  lobbyRoomToNavigation,
+  setLobbyMemberReady,
+  startOnlineGame,
+  subscribeLobbyRoom,
+  type LobbyRoom,
+} from '../utils/lobbyApi'
+import {
+  lobbyToGameState,
+  locationIdsForRoundsAsync,
+  saveActiveGame,
+} from '../utils/game'
+import { clearActiveLobby, saveActiveLobby } from '../utils/lobby'
+import { clearActiveGame } from '../utils/game'
+import {
+  joinVsQueue,
+  leaveVsQueue,
+  pollQueueStatus,
+  type VsQueueMatched,
+  type VsQueueStatus,
+} from '../utils/vsMatchmakingApi'
+import { RANKED_ROUNDS, RANKED_TIME_MINUTES } from '../utils/rankedMatch'
+import { formatElapsedWait } from '../utils/formatElapsed'
+
+type Phase = 'joining' | 'waiting' | 'matched' | 'starting' | 'error'
+
+export function VsQueuePage() {
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const [phase, setPhase] = useState<Phase>('joining')
+  const [, setQueueStatus] = useState<VsQueueStatus>({ status: 'idle', yourElo: 1000 })
+  const [error, setError] = useState<string | null>(null)
+  const matchRef = useRef<VsQueueMatched | null>(null)
+  const inQueueOnlyRef = useRef(true)
+  const launchedRef = useRef(false)
+  const startingRef = useRef(false)
+  const waitStartedAtRef = useRef(Date.now())
+  const [waitSeconds, setWaitSeconds] = useState(0)
+
+  const enterGame = useCallback(
+    (room: LobbyRoom) => {
+      if (launchedRef.current || !room.locationIds?.length) return
+      launchedRef.current = true
+      const navigation = lobbyRoomToNavigation(room)
+      saveActiveLobby(navigation)
+      const gameState = {
+        ...lobbyToGameState(navigation),
+        locationIds: room.locationIds,
+        matchKind: 'vs' as const,
+      }
+      saveActiveGame(gameState)
+      navigate('/game', { state: gameState })
+    },
+    [navigate],
+  );
+
+  useEffect(() => {
+    if (!user || !isSupabaseConfigured) return
+
+    let cancelled = false
+    void (async () => {
+      const { status, error: joinError } = await joinVsQueue(user)
+      if (cancelled) return
+      if (joinError) {
+        setError(joinError)
+        setPhase('error')
+        return
+      }
+      setQueueStatus(status)
+      if (status.status === 'matched') {
+        matchRef.current = status
+        inQueueOnlyRef.current = false
+        setPhase('matched')
+      } else if (status.status === 'waiting') {
+        setPhase('waiting')
+      } else {
+        setPhase('waiting')
+      }
+    })()
+
+    return () => {
+      cancelled = true
+      if (inQueueOnlyRef.current) void leaveVsQueue()
+    }
+  }, [user?.id])
+
+  const isFinding = phase === 'joining' || phase === 'waiting'
+
+  useEffect(() => {
+    if (!isFinding) return
+    waitStartedAtRef.current = Date.now()
+    setWaitSeconds(0)
+    const tick = () => {
+      setWaitSeconds(Math.floor((Date.now() - waitStartedAtRef.current) / 1000))
+    }
+    tick()
+    const id = window.setInterval(tick, 1000)
+    return () => window.clearInterval(id)
+  }, [isFinding])
+
+  useEffect(() => {
+    if (phase !== 'waiting') return
+    return pollQueueStatus((status) => {
+      setQueueStatus(status)
+      if (status.status === 'matched') {
+        matchRef.current = status
+        inQueueOnlyRef.current = false
+        setPhase('matched')
+      }
+    })
+  }, [phase])
+
+  useEffect(() => {
+    const match = matchRef.current
+    if (phase !== 'matched' || !match || !user) return
+
+    saveActiveLobby({
+      code: match.lobbyCode,
+      gameMode: 'Classic',
+      rounds: RANKED_ROUNDS,
+      timeMinutes: RANKED_TIME_MINUTES,
+      matchKind: 'vs',
+    })
+
+    void setLobbyMemberReady(match.lobbyCode, user.id, true)
+  }, [phase, user?.id])
+
+  useEffect(() => {
+    const match = matchRef.current
+    if (phase !== 'matched' || !match || !user) return
+
+    let cancelled = false
+
+    const maybeStart = async () => {
+      if (startingRef.current || launchedRef.current) return
+      const room = await fetchLobbyRoom(match.lobbyCode)
+      if (cancelled || !room) return
+      if (room.status === 'playing' && room.locationIds?.length) {
+        enterGame(room)
+        return
+      }
+
+      if (!match.isHost) return
+
+      const members = await fetchLobbyMembers(match.lobbyCode)
+      if (cancelled) return
+      if (!allActiveLobbyMembersReady(members, room.hostId)) return
+
+      startingRef.current = true
+      setPhase('starting')
+      const locationIds = await locationIdsForRoundsAsync(RANKED_ROUNDS)
+      const startError = await startOnlineGame(match.lobbyCode, user.id, locationIds)
+      startingRef.current = false
+      if (cancelled) return
+      if (startError) {
+        setError(startError)
+        setPhase('error')
+        return
+      }
+      const started = await fetchLobbyRoom(match.lobbyCode)
+      if (started) enterGame(started)
+    }
+
+    const unsub = subscribeLobbyRoom(match.lobbyCode, {
+      onRoomUpdate: (room) => {
+        if (room.status === 'playing' && room.locationIds?.length) {
+          enterGame(room)
+        }
+      },
+      onMembersUpdate: () => {
+        void maybeStart()
+      },
+    })
+
+    void maybeStart()
+    const interval = window.setInterval(() => void maybeStart(), 800)
+
+    return () => {
+      cancelled = true
+      unsub()
+      window.clearInterval(interval)
+    }
+  }, [enterGame, phase, user?.id])
+
+  async function handleCancel() {
+    await leaveVsQueue()
+    navigate('/vs')
+  }
+
+  async function handleRetryQueue() {
+    if (!user) return
+    setError(null)
+    setPhase('joining')
+    inQueueOnlyRef.current = true
+    matchRef.current = null
+    clearActiveGame()
+    clearActiveLobby()
+    const { status, error: joinError } = await joinVsQueue(user)
+    if (joinError) {
+      setError(joinError)
+      setPhase('error')
+      return
+    }
+    setQueueStatus(status)
+    if (status.status === 'matched') {
+      matchRef.current = status
+      inQueueOnlyRef.current = false
+      setPhase('matched')
+    } else {
+      setPhase('waiting')
+    }
+  }
+
+  if (!isRegisteredUser(user)) {
+    return <Navigate to="/profile/sign-up" replace state={{ from: '/vs/queue' }} />
+  }
+
+  if (!isSupabaseConfigured) {
+    return (
+      <main className="screen screen--vs-queue screen--with-nav">
+        <p className="vs-queue__error">Ranked Match requires Supabase configuration.</p>
+      </main>
+    )
+  }
+
+  const matched = matchRef.current
+
+  return (
+    <main
+      className={`screen screen--vs-queue screen--with-nav${isFinding ? ' screen--ranked-finding' : ''}`}
+    >
+      {isFinding ? (
+        <div className="ranked-finding" aria-busy={phase === 'joining'}>
+          <header className="ranked-finding__header">
+            <button
+              type="button"
+              className="ranked-finding__back"
+              aria-label="Back"
+              onClick={() => void handleCancel()}
+            >
+              <ArrowLeft size={20} strokeWidth={2} />
+            </button>
+            <h1 className="ranked-finding__title">Finding a player</h1>
+          </header>
+
+          <div className="ranked-finding__body">
+            <RotatingEarthGlobe size={240} />
+            <p className="ranked-finding__timer" aria-live="polite">
+              {formatElapsedWait(waitSeconds)}
+            </p>
+            <p className="ranked-finding__hint">Waiting for an opponent…</p>
+          </div>
+
+          <button
+            type="button"
+            className="ranked-finding__cancel"
+            onClick={() => void handleCancel()}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <header className="create-lobby-header ranked-finding__header--compact">
+          <button
+            type="button"
+            className="create-lobby-header__back"
+            aria-label="Back"
+            onClick={() => void handleCancel()}
+          >
+            <ArrowLeft size={22} strokeWidth={2} />
+          </button>
+          <h1 className="create-lobby-header__title">Ranked Match</h1>
+        </header>
+      )}
+
+      {(phase === 'matched' || phase === 'starting') && matched ? (
+        <section className="vs-queue__matched" aria-live="polite">
+          <p className="section-title">Matched!</p>
+          <div className="vs-hero">
+            <UserAvatar
+              className="vs-hero__avatar"
+              avatarUrl={user ? getAvatarUrl(user) : null}
+              iconSize={56}
+            />
+            <span className="vs-hero__badge">VS</span>
+            <UserAvatar
+              className="vs-hero__avatar"
+              avatarUrl={matched.opponent.avatarUrl}
+              iconSize={56}
+            />
+          </div>
+          <p className="vs-queue__opponent">
+            {matched.opponent.displayName}
+            <span className="vs-queue__opponent-elo">{matched.opponent.elo} ELO</span>
+          </p>
+          <p className="vs-queue__rules">
+            Classic · {RANKED_ROUNDS} rounds · {RANKED_TIME_MINUTES} min each
+          </p>
+          <p className="vs-queue__starting">
+            {phase === 'starting' ? 'Starting game…' : 'Getting ready…'}
+          </p>
+        </section>
+      ) : null}
+
+      {error ? (
+        <div className="vs-queue__error-block">
+          <p className="vs-queue__error">{error}</p>
+          {error.includes('Finish your') ? (
+            <p className="vs-queue__error-hint">
+              If you already left that game, tap Try again. If it keeps happening, run{' '}
+              <code>supabase/fix-vs-queue-stale-lobby.sql</code> in the Supabase SQL Editor once.
+            </p>
+          ) : null}
+          <button type="button" className="vs-queue__cancel" onClick={() => void handleRetryQueue()}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+    </main>
+  )
+}
