@@ -1,25 +1,22 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { UserAvatar } from './UserAvatar'
+import { AchievementBadgeModal } from './AchievementBadgeModal'
 import {
   ACHIEVEMENTS,
   getUnlockedAchievementIds,
+  type AchievementDefinition,
   type AchievementStats,
 } from '../data/achievements'
 import { isSeason1Ended } from '../data/seasons'
+import { ProfileStatsSection } from './ProfileStatsSection'
 import {
   fetchMultiplayerProfileStats,
   fetchSoloProfileStats,
-  formatWinRate,
 } from '../utils/profileStatsApi'
-import {
-  fetchVsProfileStats,
-  formatVsRecord,
-  type VsProfileStats,
-} from '../utils/vsMatchmakingApi'
 import { fetchProfileAccountCreatedAt } from '../utils/publicProfileApi'
 import { fetchSoloLeaderboardFirstPlaceUserId } from '../utils/soloLeaderboardApi'
-import type { UserProfilePreview } from './UserProfileAvatarTrigger'
+import type { UserProfilePreview } from '../types/userProfile'
 
 type PublicProfileModalProps = {
   profile: UserProfilePreview
@@ -27,8 +24,8 @@ type PublicProfileModalProps = {
 }
 
 const EMPTY_STATS: AchievementStats = {
-  solo: { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0 },
-  multi: { gamesPlayed: 0, wins: 0 },
+  solo: { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0, fiveKRounds: 0 },
+  multi: { gamesPlayed: 0, wins: 0, fiveKRounds: 0 },
 }
 
 export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps) {
@@ -38,13 +35,8 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
   const [stats, setStats] = useState<AchievementStats>(EMPTY_STATS)
   const [accountCreatedAt, setAccountCreatedAt] = useState<string | null>(null)
   const [season1Champion, setSeason1Champion] = useState(false)
-  const [vsStats, setVsStats] = useState<VsProfileStats>({
-    elo: 1000,
-    gamesPlayed: 0,
-    wins: 0,
-    losses: 0,
-    draws: 0,
-  })
+  const [focusedAchievement, setFocusedAchievement] =
+    useState<AchievementDefinition | null>(null)
 
   useEffect(() => {
     ignoreBackdropCloseUntil.current = performance.now() + 400
@@ -52,26 +44,29 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key !== 'Escape') return
+      if (focusedAchievement) {
+        setFocusedAchievement(null)
+        return
+      }
+      onClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  }, [focusedAchievement, onClose])
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
     void (async () => {
       try {
-        const [solo, multi, vs, createdAt] = await Promise.all([
+        const [solo, multi, createdAt] = await Promise.all([
           fetchSoloProfileStats(profile.userId),
           fetchMultiplayerProfileStats(profile.userId),
-          fetchVsProfileStats(profile.userId),
           fetchProfileAccountCreatedAt(profile.userId),
         ])
         if (cancelled) return
         setStats({ solo, multi })
-        setVsStats(vs)
         setAccountCreatedAt(createdAt)
 
         if (isSeason1Ended()) {
@@ -107,12 +102,6 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
     if (performance.now() < ignoreBackdropCloseUntil.current) return
     onClose()
   }
-
-  const multiWinsLabel = loading
-    ? '—'
-    : stats.multi.gamesPlayed > 0
-      ? `${stats.multi.wins}W · ${formatWinRate(stats.multi.wins, stats.multi.gamesPlayed)}`
-      : `${stats.multi.wins}W`
 
   return (
     <div
@@ -150,36 +139,11 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
             </button>
           </header>
 
-          <div className="public-profile-card__stats" role="group" aria-label="Player stats">
-            <div className="public-profile-stat">
-              <span className="public-profile-stat__label">Solo</span>
-              <span className="public-profile-stat__value">
-                {loading ? '—' : stats.solo.gamesPlayed}
-              </span>
-            </div>
-            <div className="public-profile-stat">
-              <span className="public-profile-stat__label">Best</span>
-              <span className="public-profile-stat__value">
-                {loading ? '—' : stats.solo.bestScore.toLocaleString()}
-              </span>
-            </div>
-            <div className="public-profile-stat">
-              <span className="public-profile-stat__label">Multi</span>
-              <span className="public-profile-stat__value">
-                {loading ? '—' : stats.multi.gamesPlayed}
-              </span>
-            </div>
-            <div className="public-profile-stat">
-              <span className="public-profile-stat__label">Wins</span>
-              <span className="public-profile-stat__value">{multiWinsLabel}</span>
-            </div>
-          </div>
-
-          {!loading && vsStats.gamesPlayed > 0 ? (
-            <p className="public-profile-card__vs-elo">
-              Ranked ELO {vsStats.elo.toLocaleString()} · {formatVsRecord(vsStats)}
-            </p>
-          ) : null}
+          <ProfileStatsSection
+            userId={profile.userId}
+            className="profile-stats-section--in-public-card"
+            idPrefix="public-profile-"
+          />
 
           <section className="public-profile-card__achievements" aria-label="Achievements">
             {loading ? (
@@ -190,13 +154,15 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
               <ul className="public-profile-card__badge-row">
                 {earnedAchievements.map((achievement) => (
                   <li key={achievement.id}>
-                    <span
+                    <button
+                      type="button"
                       className="public-profile-card__badge"
-                      title={achievement.title}
+                      onClick={() => setFocusedAchievement(achievement)}
+                      aria-label={`View ${achievement.title} badge`}
                     >
                       <img src={achievement.imageUrl} alt="" decoding="async" />
                       <span className="achievement-shine" aria-hidden />
-                    </span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -204,6 +170,14 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
           </section>
         </article>
       </div>
+
+      {focusedAchievement ? (
+        <AchievementBadgeModal
+          achievement={focusedAchievement}
+          earned
+          onClose={() => setFocusedAchievement(null)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -1,7 +1,20 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { createPortal } from 'react-dom'
-import { PublicProfileModal } from '../components/PublicProfileModal'
-import type { UserProfilePreview } from '../components/UserProfileAvatarTrigger'
+import type { UserProfilePreview } from '../types/userProfile'
+
+const PublicProfileModal = lazy(async () => {
+  const module = await import('../components/PublicProfileModal')
+  return { default: module.PublicProfileModal }
+})
 
 type PublicProfileContextValue = {
   openPublicProfile: (profile: UserProfilePreview) => void
@@ -23,7 +36,9 @@ export function PublicProfileProvider({ children }: { children: ReactNode }) {
       {children}
       {profile
         ? createPortal(
-            <PublicProfileModal profile={profile} onClose={() => setProfile(null)} />,
+            <Suspense fallback={null}>
+              <PublicProfileModal profile={profile} onClose={() => setProfile(null)} />
+            </Suspense>,
             document.body,
           )
         : null}

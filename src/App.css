@@ -761,14 +761,6 @@
   color: var(--text-muted);
 }
 
-.public-profile-card__vs-elo {
-  margin: 0 0 12px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
 .section-title {
   margin: 0 0 8px;
   font-size: 22px;
@@ -3417,7 +3409,7 @@
 .achievement-badge-modal__backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 70;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3594,6 +3586,34 @@
   font-weight: 700;
   color: #1e3a5f;
   font-variant-numeric: tabular-nums;
+}
+
+.profile-stats-section--in-public-card {
+  width: 100%;
+  max-width: none;
+  margin-top: 0;
+}
+
+.profile-stats-section--in-public-card .profile-stats-toggle__btn {
+  padding: 6px 4px;
+  font-size: 11px;
+}
+
+.profile-stats-section--in-public-card .profile-stats-panel {
+  margin-top: 8px;
+  padding: 0;
+}
+
+.profile-stats-section--in-public-card .profile-stats-row {
+  padding: 8px 0;
+}
+
+.profile-stats-section--in-public-card .profile-stats-row__label {
+  font-size: 12px;
+}
+
+.profile-stats-section--in-public-card .profile-stats-row__value {
+  font-size: 14px;
 }
 
 .profile-badge {
@@ -5062,6 +5082,10 @@
   list-style: none;
 }
 
+.public-profile-card__stats--secondary {
+  margin-top: 6px;
+}
+
 .public-profile-stat {
   display: flex;
   flex-direction: column;
@@ -5129,10 +5153,25 @@
   display: block;
   width: 48px;
   height: 48px;
+  padding: 0;
   overflow: hidden;
+  border: none;
   border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
   filter: drop-shadow(0 2px 8px rgba(232, 185, 35, 0.28));
   -webkit-filter: drop-shadow(0 2px 8px rgba(232, 185, 35, 0.28));
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease;
+}
+
+.public-profile-card__badge:hover {
+  transform: scale(1.06);
+}
+
+.public-profile-card__badge:focus-visible {
+  outline: 2px solid #2a9d5c;
+  outline-offset: 2px;
 }
 
 .public-profile-card__badge img {

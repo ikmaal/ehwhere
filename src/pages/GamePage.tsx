@@ -14,7 +14,12 @@ import { getAvatarUrl, getDisplayName, isRegisteredUser } from '../utils/auth'
 import type { SingaporeLocation } from '../data/singaporeLocations'
 import { useAuth } from '../contexts/AuthContext'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { distanceMeters, formatDistance, scoreRound } from '../utils/geo'
+import {
+  distanceMeters,
+  formatDistance,
+  MAX_POINTS_PER_ROUND,
+  scoreRound,
+} from '../utils/geo'
 import { isTimePressureMode } from '../utils/gameModes'
 import {
   advanceLobbyRound,
@@ -362,11 +367,15 @@ export function GamePage() {
       (max, row) => Math.max(max, row.points),
       0,
     )
+    const fiveKRoundsInGame = results.filter(
+      (row) => row.points >= MAX_POINTS_PER_ROUND,
+    ).length
     void submitSoloLeaderboardScore(
       getDisplayName(user),
       totalScore,
       getAvatarUrl(user),
       bestRoundInGame,
+      fiveKRoundsInGame,
     )
   }, [config?.soloRanked, isMultiplayer, phase, results, totalScore, user])
 

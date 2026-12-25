@@ -16,8 +16,13 @@ import {
 } from '../utils/profileStatsApi'
 import { fetchSoloLeaderboardFirstPlaceUserId } from '../utils/soloLeaderboardApi'
 
-const EMPTY_SOLO: SoloProfileStats = { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0 }
-const EMPTY_MULTI: MultiplayerProfileStats = { gamesPlayed: 0, wins: 0 }
+const EMPTY_SOLO: SoloProfileStats = {
+  gamesPlayed: 0,
+  bestScore: 0,
+  bestRoundScore: 0,
+  fiveKRounds: 0,
+}
+const EMPTY_MULTI: MultiplayerProfileStats = { gamesPlayed: 0, wins: 0, fiveKRounds: 0 }
 
 const EMPTY_STATS: AchievementStats = { solo: EMPTY_SOLO, multi: EMPTY_MULTI }
 

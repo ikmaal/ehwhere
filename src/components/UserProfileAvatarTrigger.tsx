@@ -3,12 +3,9 @@ import { createPortal } from 'react-dom'
 import { UserAvatar } from './UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import { usePublicProfile } from '../contexts/PublicProfileContext'
+import type { UserProfilePreview } from '../types/userProfile'
 
-export type UserProfilePreview = {
-  userId: string
-  displayName: string
-  avatarUrl: string | null
-}
+export type { UserProfilePreview }
 
 type UserProfileAvatarTriggerProps = {
   profile: UserProfilePreview

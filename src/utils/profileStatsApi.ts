@@ -1,26 +1,40 @@
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
 import { fetchGameLeaderboard } from './gameApi'
+import { MAX_POINTS_PER_ROUND } from './geo'
 
 export type SoloProfileStats = {
   gamesPlayed: number
   bestScore: number
   /** Highest points earned in any single solo round (max 5,000). */
   bestRoundScore: number
+  /** Rounds with a perfect 5,000-point guess (within 10 m). */
+  fiveKRounds: number
 }
 
 export type MultiplayerProfileStats = {
   gamesPlayed: number
   wins: number
+  fiveKRounds: number
 }
 
-const EMPTY_SOLO: SoloProfileStats = { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0 }
+export type LobbyFiveKRoundCounts = {
+  multiplayer: number
+  ranked: number
+}
+
+const EMPTY_SOLO: SoloProfileStats = {
+  gamesPlayed: 0,
+  bestScore: 0,
+  bestRoundScore: 0,
+  fiveKRounds: 0,
+}
 
 function parseNonNegativeInt(value: unknown): number {
   const n = typeof value === 'number' ? value : Number(value)
   if (!Number.isFinite(n) || n < 0) return 0
   return Math.floor(n)
 }
-const EMPTY_MULTI: MultiplayerProfileStats = { gamesPlayed: 0, wins: 0 }
+const EMPTY_MULTI: MultiplayerProfileStats = { gamesPlayed: 0, wins: 0, fiveKRounds: 0 }
 
 export function formatWinRate(wins: number, gamesPlayed: number): string {
   if (gamesPlayed <= 0) return '0%'
@@ -45,6 +59,7 @@ function normalizeSoloLeaderboardRow(
     gamesPlayed,
     bestScore,
     bestRoundScore: parseNonNegativeInt(row.best_round_score),
+    fiveKRounds: parseNonNegativeInt(row.five_k_rounds),
   }
 }
 
@@ -54,7 +69,7 @@ export async function fetchSoloProfileStats(userId: string): Promise<SoloProfile
   const supabase = getSupabase()
   const full = await supabase
     .from('solo_leaderboard')
-    .select('games_played, best_score, best_round_score')
+    .select('games_played, best_score, best_round_score, five_k_rounds')
     .eq('user_id', userId)
     .maybeSingle()
 
@@ -72,6 +87,7 @@ export async function fetchSoloProfileStats(userId: string): Promise<SoloProfile
     return normalizeSoloLeaderboardRow({
       ...(legacy.data as Record<string, unknown>),
       best_round_score: 0,
+      five_k_rounds: 0,
     })
   }
 
@@ -86,10 +102,64 @@ export async function fetchSoloProfileStats(userId: string): Promise<SoloProfile
       ...(minimal.data as Record<string, unknown>),
       games_played: 0,
       best_round_score: 0,
+      five_k_rounds: 0,
     })
   }
 
   return { ...EMPTY_SOLO }
+}
+
+const EMPTY_LOBBY_FIVE_K: LobbyFiveKRoundCounts = { multiplayer: 0, ranked: 0 }
+
+/** Perfect rounds in multiplayer (custom) and ranked (vs) lobbies. */
+export async function fetchLobbyFiveKRoundCounts(
+  userId: string,
+): Promise<LobbyFiveKRoundCounts> {
+  if (!isSupabaseConfigured || !userId) return { ...EMPTY_LOBBY_FIVE_K }
+
+  const supabase = getSupabase()
+  const { data: guesses, error } = await supabase
+    .from('lobby_round_guesses')
+    .select('lobby_code')
+    .eq('user_id', userId)
+    .gte('points', MAX_POINTS_PER_ROUND)
+
+  if (error || !guesses?.length) return { ...EMPTY_LOBBY_FIVE_K }
+
+  const codes = [
+    ...new Set(
+      guesses
+        .map((row) => (typeof row.lobby_code === 'string' ? row.lobby_code : ''))
+        .filter(Boolean),
+    ),
+  ]
+  if (codes.length === 0) return { ...EMPTY_LOBBY_FIVE_K }
+
+  const { data: lobbies, error: lobbyError } = await supabase
+    .from('lobbies')
+    .select('code, match_kind')
+    .in('code', codes)
+
+  if (lobbyError || !lobbies) return { ...EMPTY_LOBBY_FIVE_K }
+
+  const kindByCode = new Map<string, string>()
+  for (const row of lobbies) {
+    if (typeof row.code === 'string') {
+      kindByCode.set(row.code, typeof row.match_kind === 'string' ? row.match_kind : 'custom')
+    }
+  }
+
+  let multiplayer = 0
+  let ranked = 0
+  for (const row of guesses) {
+    const code = typeof row.lobby_code === 'string' ? row.lobby_code : ''
+    if (!code) continue
+    const kind = kindByCode.get(code) ?? 'custom'
+    if (kind === 'vs') ranked += 1
+    else multiplayer += 1
+  }
+
+  return { multiplayer, ranked }
 }
 
 async function listFinishedLobbyCodesForUser(userId: string): Promise<string[]> {
@@ -170,7 +240,7 @@ export async function fetchMultiplayerProfileStats(
     wins = await countFinishedMultiplayerWins(userId)
   }
 
-  return { gamesPlayed, wins }
+  return { gamesPlayed, wins, fiveKRounds: 0 }
 }
 
 /** Solo + multiplayer finished games (same sources as profile stats). */

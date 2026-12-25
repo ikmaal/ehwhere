@@ -31,7 +31,10 @@ export type PlayerEloRow = {
   draws: number
 }
 
-export type VsProfileStats = PlayerEloRow
+export type VsProfileStats = PlayerEloRow & {
+  /** Perfect 5,000-point rounds in ranked (vs) matches. */
+  fiveKRounds: number
+}
 
 const EMPTY_VS: VsProfileStats = {
   elo: 1000,
@@ -39,12 +42,14 @@ const EMPTY_VS: VsProfileStats = {
   wins: 0,
   losses: 0,
   draws: 0,
+  fiveKRounds: 0,
 }
 
 export async function fetchVsProfileStats(userId: string): Promise<VsProfileStats> {
   if (!isSupabaseConfigured || !userId) return { ...EMPTY_VS }
   const row = await fetchPlayerElo(userId)
-  return row ?? { ...EMPTY_VS }
+  if (!row) return { ...EMPTY_VS }
+  return { ...row, fiveKRounds: 0 }
 }
 
 export function formatVsRecord(stats: VsProfileStats): string {
