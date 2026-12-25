@@ -9,6 +9,7 @@ import {
 import { isSeason1Ended, SEASON_1_END_LABEL } from '../data/seasons'
 import type { User } from '@supabase/supabase-js'
 import {
+  fetchLobbyFiveKRoundCounts,
   fetchMultiplayerProfileStats,
   fetchSoloProfileStats,
   type MultiplayerProfileStats,
@@ -24,7 +25,11 @@ const EMPTY_SOLO: SoloProfileStats = {
 }
 const EMPTY_MULTI: MultiplayerProfileStats = { gamesPlayed: 0, wins: 0, fiveKRounds: 0 }
 
-const EMPTY_STATS: AchievementStats = { solo: EMPTY_SOLO, multi: EMPTY_MULTI }
+const EMPTY_STATS: AchievementStats = {
+  solo: EMPTY_SOLO,
+  multi: EMPTY_MULTI,
+  rankedFiveKRounds: 0,
+}
 
 type ProfileAchievementsSectionProps = {
   user: User
@@ -47,12 +52,17 @@ export function ProfileAchievementsSection({
     setLoading(true)
     void (async () => {
       try {
-        const [solo, multi] = await Promise.all([
+        const [solo, multi, lobbyFiveK] = await Promise.all([
           fetchSoloProfileStats(userId),
           fetchMultiplayerProfileStats(userId),
+          fetchLobbyFiveKRoundCounts(userId),
         ])
         if (cancelled) return
-        setStats({ solo, multi })
+        setStats({
+          solo,
+          multi: { ...multi, fiveKRounds: lobbyFiveK.multiplayer },
+          rankedFiveKRounds: lobbyFiveK.ranked,
+        })
 
         if (isSeason1Ended()) {
           const firstPlaceUserId = await fetchSoloLeaderboardFirstPlaceUserId()

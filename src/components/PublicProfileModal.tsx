@@ -11,6 +11,7 @@ import {
 import { isSeason1Ended } from '../data/seasons'
 import { ProfileStatsSection } from './ProfileStatsSection'
 import {
+  fetchLobbyFiveKRoundCounts,
   fetchMultiplayerProfileStats,
   fetchSoloProfileStats,
 } from '../utils/profileStatsApi'
@@ -26,6 +27,7 @@ type PublicProfileModalProps = {
 const EMPTY_STATS: AchievementStats = {
   solo: { gamesPlayed: 0, bestScore: 0, bestRoundScore: 0, fiveKRounds: 0 },
   multi: { gamesPlayed: 0, wins: 0, fiveKRounds: 0 },
+  rankedFiveKRounds: 0,
 }
 
 export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps) {
@@ -60,13 +62,18 @@ export function PublicProfileModal({ profile, onClose }: PublicProfileModalProps
     setLoading(true)
     void (async () => {
       try {
-        const [solo, multi, createdAt] = await Promise.all([
+        const [solo, multi, lobbyFiveK, createdAt] = await Promise.all([
           fetchSoloProfileStats(profile.userId),
           fetchMultiplayerProfileStats(profile.userId),
+          fetchLobbyFiveKRoundCounts(profile.userId),
           fetchProfileAccountCreatedAt(profile.userId),
         ])
         if (cancelled) return
-        setStats({ solo, multi })
+        setStats({
+          solo,
+          multi: { ...multi, fiveKRounds: lobbyFiveK.multiplayer },
+          rankedFiveKRounds: lobbyFiveK.ranked,
+        })
         setAccountCreatedAt(createdAt)
 
         if (isSeason1Ended()) {

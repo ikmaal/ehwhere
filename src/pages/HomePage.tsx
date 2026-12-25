@@ -203,35 +203,37 @@ export function HomePage() {
             <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
           </button>
 
-          <button
-            type="button"
-            className="menu-card menu-card--home"
-            onClick={() => navigate('/create-lobby')}
-          >
-            <span className="menu-card__icon menu-card__icon--mint">
-              <Users size={22} strokeWidth={2} />
-            </span>
-            <span className="menu-card__body">
-              <p className="menu-card__title">Create Lobby</p>
-              <p className="menu-card__desc">Play with up to 5 friends</p>
-            </span>
-            <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
-          </button>
+          <div className="home-menu__row">
+            <button
+              type="button"
+              className="menu-card menu-card--home menu-card--home-duo"
+              onClick={() => navigate('/create-lobby')}
+            >
+              <span className="menu-card__icon menu-card__icon--mint">
+                <Users size={18} strokeWidth={2} />
+              </span>
+              <span className="menu-card__body">
+                <p className="menu-card__title">Create Lobby</p>
+                <p className="menu-card__desc">Play with up to 5 friends</p>
+              </span>
+              <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
+            </button>
 
-          <button
-            type="button"
-            className="menu-card menu-card--home"
-            onClick={() => navigate('/join-lobby')}
-          >
-            <span className="menu-card__icon menu-card__icon--mint">
-              <Link2 size={20} strokeWidth={2} />
-            </span>
-            <span className="menu-card__body">
-              <p className="menu-card__title">Join Game</p>
-              <p className="menu-card__desc">Browse lobbies or enter a code</p>
-            </span>
-            <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
-          </button>
+            <button
+              type="button"
+              className="menu-card menu-card--home menu-card--home-duo"
+              onClick={() => navigate('/join-lobby')}
+            >
+              <span className="menu-card__icon menu-card__icon--mint">
+                <Link2 size={18} strokeWidth={2} />
+              </span>
+              <span className="menu-card__body">
+                <p className="menu-card__title">Join Game</p>
+                <p className="menu-card__desc">Browse lobbies or enter a code</p>
+              </span>
+              <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
+            </button>
+          </div>
         </div>
 
         <ResumeGameModal

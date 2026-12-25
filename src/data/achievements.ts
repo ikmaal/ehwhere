@@ -68,7 +68,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   {
     id: 'score-5k',
     title: '5K Club',
-    description: `Score ${MAX_POINTS_PER_ROUND.toLocaleString()} points in a single solo round (within ${PERFECT_ROUND_RADIUS_M} m)`,
+    description: `Score ${MAX_POINTS_PER_ROUND.toLocaleString()} points in one round (within ${PERFECT_ROUND_RADIUS_M} m) in solo, multiplayer, or ranked`,
     imageUrl: `${badgeBase}ehwhere_5k.png`,
   },
   {
@@ -89,6 +89,15 @@ export type AchievementUnlockContext = {
 export type AchievementStats = {
   solo: SoloProfileStats
   multi: MultiplayerProfileStats
+  rankedFiveKRounds: number
+}
+
+export function hasFiveKClubAchievement(stats: AchievementStats): boolean {
+  if (stats.solo.fiveKRounds >= 1) return true
+  if (stats.multi.fiveKRounds >= 1) return true
+  if (stats.rankedFiveKRounds >= 1) return true
+  const bestRound = Number(stats.solo.bestRoundScore)
+  return Number.isFinite(bestRound) && bestRound === MAX_POINTS_PER_ROUND
 }
 
 /** Unlocked from account metadata only — no profile stats fetch required. */
@@ -123,8 +132,7 @@ export function getUnlockedAchievementIds(
   if (qualifiesForDay1Achievement(user, context)) {
     unlocked.add('day-1')
   }
-  const bestRound = Number(stats.solo.bestRoundScore)
-  if (Number.isFinite(bestRound) && bestRound === MAX_POINTS_PER_ROUND) {
+  if (hasFiveKClubAchievement(stats)) {
     unlocked.add('score-5k')
   }
   if (hasPlayedFirstGame(stats)) {
