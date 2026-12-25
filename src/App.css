@@ -287,33 +287,6 @@
   color: #3a3d40;
 }
 
-.menu-card--home .menu-card__title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 2px;
-}
-
-.menu-card--home .menu-card__title-row .menu-card__title {
-  margin: 0;
-}
-
-.menu-card--home .menu-card__wip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 4px;
-  font-family: 'Plus Jakarta Sans', var(--font);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #6b7280;
-  background: #f3f4f6;
-  border: 1px solid #d1d5db;
-}
-
 .menu-card--home .menu-card__desc {
   font-size: 13px;
   color: #7a7f85;

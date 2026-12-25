@@ -192,12 +192,7 @@ export function HomePage() {
               <Swords size={22} strokeWidth={2} />
             </span>
             <span className="menu-card__body">
-              <div className="menu-card__title-row">
-                <p className="menu-card__title">Ranked Match</p>
-                <span className="menu-card__wip" title="Work in progress">
-                  WIP
-                </span>
-              </div>
+              <p className="menu-card__title">Ranked Match</p>
               <p className="menu-card__desc">1v1 matchmaking · ELO rated</p>
             </span>
             <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
