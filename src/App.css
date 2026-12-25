@@ -86,14 +86,12 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
 .screen--home.screen--with-nav {
-  padding-bottom: 92px;
+  padding-bottom: 0;
 }
 
 .screen--home-loading {
@@ -187,9 +185,8 @@
 .home-hero {
   display: block;
   width: 100%;
-  flex: 0 1 auto;
-  max-height: min(42vh, 320px);
-  min-height: 140px;
+  flex: 1 1 0;
+  min-height: 0;
   margin: 0;
   object-fit: cover;
   object-position: top center;
@@ -199,13 +196,13 @@
 
 .home-menu {
   flex: 0 0 auto;
-  margin-top: 0;
-  padding: 20px 20px 12px;
-  transform: translateY(-20px);
+  margin-top: auto;
+  padding: 16px 20px 12px;
+  margin-bottom: 88px;
   background: var(--bg);
   border-radius: 28px 28px 0 0;
   position: relative;
-  z-index: 1;
+  z-index: 2;
   box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.05);
 }
 
