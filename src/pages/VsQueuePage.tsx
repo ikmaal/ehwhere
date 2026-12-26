@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { RotatingEarthGlobe } from '../components/RotatingEarthGlobe'
-import { UserAvatar } from '../components/UserAvatar'
+import { VsMatchFaceoff } from '../components/VsMatchFaceoff'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl, isRegisteredUser } from '../utils/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -33,10 +33,17 @@ import {
   type VsQueueMatched,
   type VsQueueStatus,
 } from '../utils/vsMatchmakingApi'
-import { RANKED_ROUNDS, RANKED_TIME_MINUTES } from '../utils/rankedMatch'
+import {
+  RANKED_MATCH_COUNTDOWN_SECONDS,
+  RANKED_MATCH_FACEOFF_MS,
+  RANKED_ROUNDS,
+  RANKED_TIME_MINUTES,
+} from '../utils/rankedMatch'
 import { formatElapsedWait } from '../utils/formatElapsed'
 
 type Phase = 'joining' | 'waiting' | 'matched' | 'starting' | 'error'
+
+type MatchIntroStage = 'idle' | 'faceoff' | 'countdown' | 'done'
 
 export function VsQueuePage() {
   const navigate = useNavigate()
@@ -51,10 +58,18 @@ export function VsQueuePage() {
   const waitStartedAtRef = useRef(Date.now())
   const [waitSeconds, setWaitSeconds] = useState(0)
   const [hostStarting, setHostStarting] = useState(false)
+  const [matchIntro, setMatchIntro] = useState<MatchIntroStage>('idle')
+  const [countdownSeconds, setCountdownSeconds] = useState(RANKED_MATCH_COUNTDOWN_SECONDS)
+  const gameLaunchAllowedRef = useRef(false)
+  const pendingPlayingRoomRef = useRef<LobbyRoom | null>(null)
 
   const enterGame = useCallback(
     (room: LobbyRoom) => {
       if (launchedRef.current || !room.locationIds?.length) return
+      if (!gameLaunchAllowedRef.current) {
+        pendingPlayingRoomRef.current = room
+        return
+      }
       launchedRef.current = true
       const navigation = lobbyRoomToNavigation(room)
       saveActiveLobby(navigation)
@@ -164,6 +179,56 @@ export function VsQueuePage() {
     }
   }, [user?.id, isFinding])
 
+  const matchedLobbyCode =
+    phase === 'matched' || phase === 'starting' ? matchRef.current?.lobbyCode : null
+
+  useEffect(() => {
+    gameLaunchAllowedRef.current = matchIntro === 'done'
+    if (matchIntro === 'done' && pendingPlayingRoomRef.current) {
+      const room = pendingPlayingRoomRef.current
+      pendingPlayingRoomRef.current = null
+      enterGame(room)
+    }
+  }, [enterGame, matchIntro])
+
+  useEffect(() => {
+    if (!matchedLobbyCode) {
+      setMatchIntro('idle')
+      setCountdownSeconds(RANKED_MATCH_COUNTDOWN_SECONDS)
+      pendingPlayingRoomRef.current = null
+      return
+    }
+
+    setMatchIntro('faceoff')
+    setCountdownSeconds(RANKED_MATCH_COUNTDOWN_SECONDS)
+    pendingPlayingRoomRef.current = null
+
+    const faceoffTimer = window.setTimeout(() => {
+      setMatchIntro('countdown')
+    }, RANKED_MATCH_FACEOFF_MS)
+
+    return () => window.clearTimeout(faceoffTimer)
+  }, [matchedLobbyCode])
+
+  useEffect(() => {
+    if (matchIntro !== 'countdown') return
+
+    let remaining = RANKED_MATCH_COUNTDOWN_SECONDS
+    setCountdownSeconds(remaining)
+
+    const tick = window.setInterval(() => {
+      remaining -= 1
+      setCountdownSeconds(Math.max(0, remaining))
+      if (remaining <= 0) {
+        window.clearInterval(tick)
+        setMatchIntro('done')
+        setPhase((p) => (p === 'matched' ? 'starting' : p))
+      }
+    }, 1000)
+
+    return () => window.clearInterval(tick)
+  }, [matchIntro])
+
   useEffect(() => {
     const match = matchRef.current
     if (phase !== 'matched' || !match || !user) return
@@ -182,6 +247,7 @@ export function VsQueuePage() {
   useEffect(() => {
     const match = matchRef.current
     if (phase !== 'matched' && phase !== 'starting') return
+    if (matchIntro !== 'done') return
     if (!match || !user) return
 
     let cancelled = false
@@ -252,7 +318,7 @@ export function VsQueuePage() {
       unsub()
       window.clearInterval(interval)
     }
-  }, [enterGame, phase, user?.id])
+  }, [enterGame, matchIntro, phase, user?.id])
 
   async function handleCancel() {
     await leaveVsQueue()
@@ -264,6 +330,8 @@ export function VsQueuePage() {
     setError(null)
     setPhase('joining')
     setHostStarting(false)
+    setMatchIntro('idle')
+    pendingPlayingRoomRef.current = null
     inQueueOnlyRef.current = true
     matchRef.current = null
     clearActiveGame()
@@ -348,20 +416,12 @@ export function VsQueuePage() {
 
       {(phase === 'matched' || phase === 'starting') && matched ? (
         <section className="vs-queue__matched" aria-live="polite">
-          <p className="section-title">Matched!</p>
-          <div className="vs-hero">
-            <UserAvatar
-              className="vs-hero__avatar"
-              avatarUrl={user ? getAvatarUrl(user) : null}
-              iconSize={56}
-            />
-            <span className="vs-hero__badge">VS</span>
-            <UserAvatar
-              className="vs-hero__avatar"
-              avatarUrl={matched.opponent.avatarUrl}
-              iconSize={56}
-            />
-          </div>
+          <p className="section-title vs-queue__matched-title">Matched!</p>
+          <VsMatchFaceoff
+            key={`${matched.lobbyCode}:${matched.opponent.userId}`}
+            yourAvatarUrl={user ? getAvatarUrl(user) : null}
+            opponentAvatarUrl={matched.opponent.avatarUrl}
+          />
           <p className="vs-queue__opponent">
             {matched.opponent.displayName}
             <span className="vs-queue__opponent-elo">{matched.opponent.elo} ELO</span>
@@ -369,8 +429,21 @@ export function VsQueuePage() {
           <p className="vs-queue__rules">
             Classic · {RANKED_ROUNDS} rounds · {RANKED_TIME_MINUTES} min each
           </p>
+          {matchIntro === 'countdown' && countdownSeconds > 0 ? (
+            <p className="vs-queue__countdown" aria-live="assertive">
+              <span className="vs-queue__countdown-value" key={countdownSeconds}>
+                {countdownSeconds}
+              </span>
+            </p>
+          ) : null}
           <p className="vs-queue__starting">
-            {phase === 'starting' || hostStarting ? 'Starting game…' : 'Getting ready…'}
+            {matchIntro === 'faceoff'
+              ? 'Face off…'
+              : matchIntro === 'countdown'
+                ? 'Game starts in…'
+                : phase === 'starting' || hostStarting
+                  ? 'Starting game…'
+                  : 'Getting ready…'}
           </p>
         </section>
       ) : null}
