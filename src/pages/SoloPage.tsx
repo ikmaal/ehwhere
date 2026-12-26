@@ -77,20 +77,22 @@ export function SoloPage() {
         <p className="create-lobby-subtitle">Get to the top of the leaderboard!</p>
       </header>
 
-      {!heroMissing ? (
-        <img
-          className="create-lobby-illustration solo-hero"
-          src={soloHeroUrl}
-          alt=""
-          aria-hidden
-          decoding="async"
-          onError={() => setHeroMissing(true)}
-        />
-      ) : (
-        <div className="solo-hero-placeholder" aria-hidden>
-          <span className="solo-hero-placeholder__label">Header image</span>
-        </div>
-      )}
+      <div className="create-lobby-hero-wrap">
+        {!heroMissing ? (
+          <img
+            className="create-lobby-illustration solo-hero"
+            src={soloHeroUrl}
+            alt=""
+            aria-hidden
+            decoding="async"
+            onError={() => setHeroMissing(true)}
+          />
+        ) : (
+          <div className="solo-hero-placeholder" aria-hidden>
+            <span className="solo-hero-placeholder__label">Header image</span>
+          </div>
+        )}
+      </div>
 
       <div className="lobby-sheet">
         <ul className="lobby-options lobby-options--static">

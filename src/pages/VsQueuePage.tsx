@@ -41,6 +41,8 @@ import {
 } from '../utils/rankedMatch'
 import { formatElapsedWait } from '../utils/formatElapsed'
 
+const matchedBannerUrl = `${import.meta.env.BASE_URL}ehwhere_matched.png`
+
 type Phase = 'joining' | 'waiting' | 'matched' | 'starting' | 'error'
 
 type MatchIntroStage = 'idle' | 'faceoff' | 'countdown' | 'done'
@@ -416,7 +418,14 @@ export function VsQueuePage() {
 
       {(phase === 'matched' || phase === 'starting') && matched ? (
         <section className="vs-queue__matched" aria-live="polite">
-          <p className="vs-queue__matched-label">Matched</p>
+          <img
+            className="vs-queue__matched-banner"
+            src={matchedBannerUrl}
+            alt="Matched"
+            width={220}
+            height={80}
+            decoding="async"
+          />
           <VsMatchFaceoff
             key={`${matched.lobbyCode}:${matched.opponent.userId}`}
             yourAvatarUrl={user ? getAvatarUrl(user) : null}

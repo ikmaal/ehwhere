@@ -76,20 +76,22 @@ export function RankedMatchPage() {
         <p className="create-lobby-subtitle">1v1 matchmaking · win or lose ELO</p>
       </header>
 
-      {!heroMissing ? (
-        <img
-          className="create-lobby-illustration solo-hero ranked-hero"
-          src={rankedHeroUrl}
-          alt=""
-          aria-hidden
-          decoding="async"
-          onError={() => setHeroMissing(true)}
-        />
-      ) : (
-        <div className="solo-hero-placeholder" aria-hidden>
-          <span className="solo-hero-placeholder__label">Header image</span>
-        </div>
-      )}
+      <div className="create-lobby-hero-wrap">
+        {!heroMissing ? (
+          <img
+            className="create-lobby-illustration solo-hero ranked-hero"
+            src={rankedHeroUrl}
+            alt=""
+            aria-hidden
+            decoding="async"
+            onError={() => setHeroMissing(true)}
+          />
+        ) : (
+          <div className="solo-hero-placeholder" aria-hidden>
+            <span className="solo-hero-placeholder__label">Header image</span>
+          </div>
+        )}
+      </div>
 
       <div className="lobby-sheet">
         <ul className="lobby-options lobby-options--static">

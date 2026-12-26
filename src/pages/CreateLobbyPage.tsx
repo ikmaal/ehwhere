@@ -119,13 +119,15 @@ export function CreateLobbyPage() {
         <p className="create-lobby-subtitle">Play with up to 5 players</p>
       </header>
 
-      <img
-        className="create-lobby-illustration"
-        src={lobbyArtUrl}
-        alt=""
-        aria-hidden
-        decoding="async"
-      />
+      <div className="create-lobby-hero-wrap">
+        <img
+          className="create-lobby-illustration"
+          src={lobbyArtUrl}
+          alt=""
+          aria-hidden
+          decoding="async"
+        />
+      </div>
 
       <div className="lobby-sheet">
         <ul className="lobby-options">
