@@ -416,35 +416,35 @@ export function VsQueuePage() {
 
       {(phase === 'matched' || phase === 'starting') && matched ? (
         <section className="vs-queue__matched" aria-live="polite">
-          <p className="section-title vs-queue__matched-title">Matched!</p>
+          <p className="vs-queue__matched-label">Matched</p>
           <VsMatchFaceoff
             key={`${matched.lobbyCode}:${matched.opponent.userId}`}
             yourAvatarUrl={user ? getAvatarUrl(user) : null}
             opponentAvatarUrl={matched.opponent.avatarUrl}
           />
-          <p className="vs-queue__opponent">
-            {matched.opponent.displayName}
-            <span className="vs-queue__opponent-elo">{matched.opponent.elo} ELO</span>
-          </p>
-          <p className="vs-queue__rules">
-            Classic · {RANKED_ROUNDS} rounds · {RANKED_TIME_MINUTES} min each
-          </p>
-          {matchIntro === 'countdown' && countdownSeconds > 0 ? (
-            <p className="vs-queue__countdown" aria-live="assertive">
+          <div className="vs-queue__rival">
+            <p className="vs-queue__rival-name">{matched.opponent.displayName}</p>
+            <p className="vs-queue__rival-elo">{matched.opponent.elo.toLocaleString()} Elo</p>
+          </div>
+          <div
+            className="vs-queue__match-status"
+            aria-live={matchIntro === 'countdown' ? 'assertive' : 'polite'}
+          >
+            {matchIntro === 'countdown' && countdownSeconds > 0 ? (
               <span className="vs-queue__countdown-value" key={countdownSeconds}>
                 {countdownSeconds}
               </span>
+            ) : null}
+            <p className="vs-queue__match-status-text">
+              {matchIntro === 'faceoff'
+                ? 'Face off'
+                : matchIntro === 'countdown'
+                  ? 'Starting in'
+                  : phase === 'starting' || hostStarting
+                    ? 'Starting game'
+                    : 'Getting ready'}
             </p>
-          ) : null}
-          <p className="vs-queue__starting">
-            {matchIntro === 'faceoff'
-              ? 'Face off…'
-              : matchIntro === 'countdown'
-                ? 'Game starts in…'
-                : phase === 'starting' || hostStarting
-                  ? 'Starting game…'
-                  : 'Getting ready…'}
-          </p>
+          </div>
         </section>
       ) : null}
 
