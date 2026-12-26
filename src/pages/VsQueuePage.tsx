@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { RotatingEarthGlobe } from '../components/RotatingEarthGlobe'
 import { VsMatchFaceoff } from '../components/VsMatchFaceoff'
 import { useAuth } from '../contexts/AuthContext'
-import { getAvatarUrl, isRegisteredUser } from '../utils/auth'
+import { getAvatarUrl, getDisplayName, isRegisteredUser } from '../utils/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
   allActiveLobbyMembersReady,
@@ -367,6 +367,7 @@ export function VsQueuePage() {
   }
 
   const matched = matchRef.current
+  const showMatchedIntro = (phase === 'matched' || phase === 'starting') && Boolean(matched)
 
   return (
     <main
@@ -383,7 +384,7 @@ export function VsQueuePage() {
             >
               <ArrowLeft size={20} strokeWidth={2} />
             </button>
-            <h1 className="ranked-finding__title">Finding a player</h1>
+            <h1 className="ranked-finding__title create-lobby-title">Finding a player</h1>
           </header>
 
           <div className="ranked-finding__body">
@@ -403,20 +404,26 @@ export function VsQueuePage() {
           </button>
         </div>
       ) : (
-        <header className="create-lobby-header ranked-finding__header--compact">
+        <header
+          className={`create-lobby-header${showMatchedIntro ? ' create-lobby-header--matched' : ''}`}
+        >
           <button
             type="button"
-            className="create-lobby-header__back"
+            className="create-lobby-back"
             aria-label="Back"
             onClick={() => void handleCancel()}
           >
-            <ArrowLeft size={22} strokeWidth={2} />
+            <ArrowLeft size={20} strokeWidth={2} />
           </button>
-          <h1 className="create-lobby-header__title">Ranked Match</h1>
+          <h1
+            className={`create-lobby-title${showMatchedIntro ? ' create-lobby-title--matched' : ''}`}
+          >
+            Ranked Match
+          </h1>
         </header>
       )}
 
-      {(phase === 'matched' || phase === 'starting') && matched ? (
+      {showMatchedIntro && matched ? (
         <section className="vs-queue__matched" aria-live="polite">
           <img
             className="vs-queue__matched-banner"
@@ -428,13 +435,17 @@ export function VsQueuePage() {
           />
           <VsMatchFaceoff
             key={`${matched.lobbyCode}:${matched.opponent.userId}`}
-            yourAvatarUrl={user ? getAvatarUrl(user) : null}
-            opponentAvatarUrl={matched.opponent.avatarUrl}
+            you={{
+              avatarUrl: user ? getAvatarUrl(user) : null,
+              displayName: user ? getDisplayName(user) : 'You',
+              elo: matched.yourElo,
+            }}
+            opponent={{
+              avatarUrl: matched.opponent.avatarUrl,
+              displayName: matched.opponent.displayName,
+              elo: matched.opponent.elo,
+            }}
           />
-          <div className="vs-queue__rival">
-            <p className="vs-queue__rival-name">{matched.opponent.displayName}</p>
-            <p className="vs-queue__rival-elo">{matched.opponent.elo.toLocaleString()} Elo</p>
-          </div>
           <div
             className="vs-queue__match-status"
             aria-live={matchIntro === 'countdown' ? 'assertive' : 'polite'}
@@ -444,7 +455,7 @@ export function VsQueuePage() {
                 {countdownSeconds}
               </span>
             ) : null}
-            <p className="vs-queue__match-status-text">
+            <p className="vs-queue__match-status-text create-lobby-title create-lobby-title--matched">
               {matchIntro === 'faceoff'
                 ? 'Face off'
                 : matchIntro === 'countdown'
