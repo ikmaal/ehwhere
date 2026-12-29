@@ -1,6 +1,6 @@
 import { useEffect, useId } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { UtensilsCrossed, X } from 'lucide-react'
 import { ACHIEVEMENTS } from '../data/achievements'
 import { SEASON_1_PERIOD_LABEL } from '../data/seasons'
 
@@ -57,23 +57,36 @@ export function SeasonInfoModal({ onClose }: SeasonInfoModalProps) {
           </div>
           <div className="season-info-modal__item season-info-modal__item--prize">
             <dt className="season-info-modal__label">#1 prize</dt>
-            <dd className="season-info-modal__prize">
-              <img
-                src={SEASON_1_TOP_PLAYER_BADGE.imageUrl}
-                alt=""
-                className="season-info-modal__prize-badge"
-                width={40}
-                height={40}
-                decoding="async"
-              />
-              <span className="season-info-modal__prize-text">
-                <span className="season-info-modal__prize-name">
-                  {SEASON_1_TOP_PLAYER_BADGE.title}
+            <dd className="season-info-modal__prizes">
+              <div className="season-info-modal__prize">
+                <img
+                  src={SEASON_1_TOP_PLAYER_BADGE.imageUrl}
+                  alt=""
+                  className="season-info-modal__prize-badge"
+                  width={40}
+                  height={40}
+                  decoding="async"
+                />
+                <span className="season-info-modal__prize-text">
+                  <span className="season-info-modal__prize-name">
+                    {SEASON_1_TOP_PLAYER_BADGE.title}
+                  </span>
+                  <span className="season-info-modal__prize-note">
+                    Solo leaderboard #1 when the season ends
+                  </span>
                 </span>
-                <span className="season-info-modal__prize-note">
-                  Solo leaderboard #1 when the season ends
+              </div>
+              <div className="season-info-modal__prize">
+                <span className="season-info-modal__prize-icon" aria-hidden>
+                  <UtensilsCrossed size={20} strokeWidth={2} />
                 </span>
-              </span>
+                <span className="season-info-modal__prize-text">
+                  <span className="season-info-modal__prize-name">Free Meal</span>
+                  <span className="season-info-modal__prize-note">
+                    For the Season 1 solo leaderboard champion
+                  </span>
+                </span>
+              </div>
             </dd>
           </div>
         </dl>
