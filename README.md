@@ -76,7 +76,18 @@ The **anon** key is safe in the frontend; do not put the **service_role** key in
 
 ### GitHub Pages
 
+Live app: **https://ikmaal.github.io/ehwhere/**
+
 Add repository secrets so the deploy workflow can bake them into the static build: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and (optional) `VITE_GOOGLE_MAPS_API_KEY`, `VITE_CARTO_API_KEY`, `VITE_GIPHY_API_KEY` for GIF profile avatars.
+
+**Pages settings (required — fixes a blank screen):** In the repo on GitHub → **Settings → Pages → Build and deployment**, set **Source** to either:
+
+- **GitHub Actions** (recommended; uses the `Deploy to GitHub Pages` workflow), or
+- **Deploy from a branch** → branch **`gh-pages`** → folder **`/ (root)`**
+
+Do **not** publish from the **`main`** branch root. That serves unbuilt `index.html` (which loads `/src/main.tsx`) and the app stays blank.
+
+After changing settings, run **Actions → Deploy to GitHub Pages → Run workflow**, or push to `main`.
 
 ## Singapore GeoGuessr game
 
