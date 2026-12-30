@@ -2935,25 +2935,24 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin: -4px -2px -4px 0;
+  padding: 0;
   border: none;
-  border-radius: 999px;
-  background: #1c1c1e;
-  color: #ffffff;
-  font-family: 'Plus Jakarta Sans', var(--font);
-  font-size: 12px;
-  font-weight: 600;
+  border-radius: 8px;
+  background: transparent;
+  color: #9aa0aa;
 }
 
-.lobby-settings-card__edit-btn--secondary {
-  background: #ffffff;
-  color: #4d535b;
-  border: 1px solid #e0e0e0;
+.lobby-settings-card__edit-btn:hover {
+  background: rgba(0, 0, 0, 0.04);
+  color: #6d737b;
 }
 
 .lobby-settings-card__edit-btn:disabled {
-  opacity: 0.55;
+  opacity: 0.45;
 }
 
 .lobby-settings-card--editing {

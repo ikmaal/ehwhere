@@ -830,19 +830,19 @@ export function LobbyPage() {
                   type="button"
                   className="lobby-settings-card__edit-btn"
                   disabled={settingsSaving}
+                  aria-label={settingsSaving ? 'Saving settings' : 'Save settings'}
                   onClick={() => void saveSettingsEdit()}
                 >
-                  <Check size={16} strokeWidth={2.5} />
-                  {settingsSaving ? 'Saving…' : 'Done'}
+                  <Check size={17} strokeWidth={2.25} />
                 </button>
               ) : (
                 <button
                   type="button"
-                  className="lobby-settings-card__edit-btn lobby-settings-card__edit-btn--secondary"
+                  className="lobby-settings-card__edit-btn"
+                  aria-label="Edit lobby settings"
                   onClick={beginSettingsEdit}
                 >
-                  <Pencil size={15} strokeWidth={2} />
-                  Edit
+                  <Pencil size={16} strokeWidth={2} />
                 </button>
               )
             ) : null}
