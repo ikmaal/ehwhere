@@ -37,7 +37,16 @@ export type LobbyGameSync = {
   locationIds: string[] | null
   gameMode: string
   rounds: number
+  vsPausedByUserId: string | null
+  vsPauseStartedAt: string | null
+  vsForfeitUserId: string | null
 }
+
+const EMPTY_VS_SYNC = {
+  vsPausedByUserId: null,
+  vsPauseStartedAt: null,
+  vsForfeitUserId: null,
+} as const
 
 export function haveLobbyLocationIdsChanged(
   previous: readonly string[] | undefined,
@@ -52,7 +61,12 @@ export function haveLobbyLocationIdsChanged(
 export function secondsRemainingInRound(
   roundStartedAt: string | null,
   timeMinutes: number,
-  options?: { currentRound?: number; gameStartedAt?: string | null },
+  options?: {
+    currentRound?: number
+    gameStartedAt?: string | null
+    /** When set, elapsed time stops increasing (ranked pause). */
+    pauseStartedAt?: string | null
+  },
 ): number {
   const durationSec = Math.max(1, timeMinutes) * 60
   let iso = roundStartedAt
@@ -64,7 +78,11 @@ export function secondsRemainingInRound(
   const startedMs = Date.parse(iso)
   if (!Number.isFinite(startedMs)) return durationSec
 
-  const elapsedSec = Math.floor((Date.now() - startedMs) / 1000)
+  const pauseMs = options?.pauseStartedAt ? Date.parse(options.pauseStartedAt) : Number.NaN
+  const endMs =
+    Number.isFinite(pauseMs) && pauseMs > startedMs ? pauseMs : Date.now()
+
+  const elapsedSec = Math.floor((endMs - startedMs) / 1000)
   return Math.max(0, durationSec - elapsedSec)
 }
 
@@ -83,6 +101,9 @@ export async function fetchLobbyGameSync(code: string): Promise<LobbyGameSync | 
     locationIds: room.locationIds,
     gameMode: room.gameMode,
     rounds: room.rounds,
+    vsPausedByUserId: room.vsPausedByUserId ?? EMPTY_VS_SYNC.vsPausedByUserId,
+    vsPauseStartedAt: room.vsPauseStartedAt ?? EMPTY_VS_SYNC.vsPauseStartedAt,
+    vsForfeitUserId: room.vsForfeitUserId ?? EMPTY_VS_SYNC.vsForfeitUserId,
   }
 }
 

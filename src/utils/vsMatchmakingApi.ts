@@ -370,6 +370,33 @@ function parseApplyVsElo(data: Record<string, unknown>): ApplyVsEloResult | null
   return { players, alreadyApplied: data.already_applied === true }
 }
 
+export async function pauseVsMatch(lobbyCode: string): Promise<{ error: string | null }> {
+  if (!isSupabaseConfigured) return { error: 'Supabase is not configured.' }
+  const supabase = getSupabase()
+  const { error } = await supabase.rpc('pause_vs_match', {
+    p_lobby_code: normalizeLobbyCode(lobbyCode),
+  })
+  return { error: error?.message ?? null }
+}
+
+export async function resumeVsMatch(lobbyCode: string): Promise<{ error: string | null }> {
+  if (!isSupabaseConfigured) return { error: 'Supabase is not configured.' }
+  const supabase = getSupabase()
+  const { error } = await supabase.rpc('resume_vs_match', {
+    p_lobby_code: normalizeLobbyCode(lobbyCode),
+  })
+  return { error: error?.message ?? null }
+}
+
+export async function forfeitVsMatch(lobbyCode: string): Promise<{ error: string | null }> {
+  if (!isSupabaseConfigured) return { error: 'Supabase is not configured.' }
+  const supabase = getSupabase()
+  const { error } = await supabase.rpc('forfeit_vs_match', {
+    p_lobby_code: normalizeLobbyCode(lobbyCode),
+  })
+  return { error: error?.message ?? null }
+}
+
 export async function applyVsElo(lobbyCode: string): Promise<{
   result: ApplyVsEloResult | null
   error: string | null

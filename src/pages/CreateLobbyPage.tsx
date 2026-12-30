@@ -97,7 +97,7 @@ export function CreateLobbyPage() {
   }
 
   return (
-    <main className="screen screen--create-lobby screen--with-nav">
+    <main className="screen screen--create-lobby screen--solo screen--with-nav">
       <header className="create-lobby-header">
         <button
           type="button"
@@ -121,7 +121,7 @@ export function CreateLobbyPage() {
 
       <div className="create-lobby-hero-wrap">
         <img
-          className="create-lobby-illustration"
+          className="create-lobby-illustration solo-hero"
           src={lobbyArtUrl}
           alt=""
           aria-hidden

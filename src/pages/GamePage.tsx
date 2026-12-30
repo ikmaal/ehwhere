@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Crown, MapPin, Timer } from 'lucide-react'
+import { ArrowLeft, Crown, MapPin, Pause, Timer } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import { GameCelebration } from '../components/game/GameCelebration'
 import { GameFinalCountdown } from '../components/game/GameFinalCountdown'
@@ -62,7 +62,13 @@ import { recordFinishedLobbyGame } from '../utils/gameHistoryApi'
 import { submitSoloLeaderboardScore } from '../utils/soloLeaderboardApi'
 import { roundScoreComment } from '../utils/roundComments'
 import { clearActiveLobby, saveActiveLobby } from '../utils/lobby'
-import { applyVsElo, type VsEloPlayerResult } from '../utils/vsMatchmakingApi'
+import {
+  applyVsElo,
+  forfeitVsMatch,
+  pauseVsMatch,
+  resumeVsMatch,
+  type VsEloPlayerResult,
+} from '../utils/vsMatchmakingApi'
 
 const FINAL_COUNTDOWN_SEC = 10
 
@@ -132,6 +138,9 @@ export function GamePage() {
   const [leaderboard, setLeaderboard] = useState<PlayerTotalScore[]>([])
   const [syncError, setSyncError] = useState<string | null>(null)
   const [vsEloChange, setVsEloChange] = useState<VsEloPlayerResult | null>(null)
+  const [vsPausedByUserId, setVsPausedByUserId] = useState<string | null>(null)
+  const [vsForfeitUserId, setVsForfeitUserId] = useState<string | null>(null)
+  const [vsPauseActionPending, setVsPauseActionPending] = useState(false)
 
   const currentLocation = roundLocations[roundIndex] ?? null
   const isVsMatch = config?.matchKind === 'vs'
@@ -145,12 +154,14 @@ export function GamePage() {
   const vsEloAppliedRef = useRef(false)
   const configRef = useRef(config)
   const phaseRef = useRef(phase)
-
   guessRef.current = guess
   timeLeftRef.current = timeLeft
   roundIndexRef.current = roundIndex
   configRef.current = config
   phaseRef.current = phase
+
+  const isVsPaused = Boolean(vsPausedByUserId)
+  const isVsPauseInitiator = Boolean(user?.id && vsPausedByUserId === user.id)
 
   const timePressure = isTimePressureMode(config?.gameMode ?? '')
   const isHost = !isMultiplayer || (user?.id != null && user.id === hostId)
@@ -170,6 +181,7 @@ export function GamePage() {
           ? secondsRemainingInRound(sync.currentRoundStartedAt, timeMinutes, {
               currentRound: nextRoundIndex,
               gameStartedAt: sync.gameStartedAt,
+              pauseStartedAt: sync.vsPauseStartedAt,
             })
           : timeMinutes * 60
       setTimeLeft(remaining)
@@ -199,6 +211,8 @@ export function GamePage() {
       if (cancelled || !sync) return
 
       setHostId(sync.hostId)
+      setVsPausedByUserId(sync.vsPausedByUserId)
+      setVsForfeitUserId(sync.vsForfeitUserId)
 
       if (sync.gamePhase === 'finished') {
         void fetchGameLeaderboard(config.code!).then((board) => {
@@ -254,6 +268,7 @@ export function GamePage() {
         secondsRemainingInRound(sync.currentRoundStartedAt, sync.timeMinutes, {
           currentRound: activeRound,
           gameStartedAt: sync.gameStartedAt,
+          pauseStartedAt: sync.vsPauseStartedAt,
         }),
       )
     })()
@@ -268,6 +283,22 @@ export function GamePage() {
 
     return subscribeLobbyGame(config.code, (sync) => {
       setHostId(sync.hostId)
+      setVsPausedByUserId(sync.vsPausedByUserId)
+      setVsForfeitUserId(sync.vsForfeitUserId)
+
+      if (isVsMatch && sync.vsPausedByUserId && phaseRef.current === 'playing') {
+        const remaining = secondsRemainingInRound(
+          sync.currentRoundStartedAt,
+          sync.timeMinutes,
+          {
+            currentRound: sync.currentRound,
+            gameStartedAt: sync.gameStartedAt,
+            pauseStartedAt: sync.vsPauseStartedAt,
+          },
+        )
+        setTimeLeft(remaining)
+      }
+
       if (sync.gamePhase === 'finished') {
         void fetchGameLeaderboard(config.code!).then((board) => {
           void fetchLobbyMembers(config.code!).then((members) => {
@@ -313,7 +344,7 @@ export function GamePage() {
         resetForRound(sync.currentRound, sync)
       }
     })
-  }, [config?.code, isMultiplayer, navigate, resetForRound])
+  }, [config?.code, isMultiplayer, isVsMatch, navigate, resetForRound])
 
   useEffect(() => {
     if (!isMultiplayer || !config?.code) return
@@ -448,7 +479,7 @@ export function GamePage() {
   }, [roundIndex, phase, config, isMultiplayer])
 
   useEffect(() => {
-    if (phase !== 'playing') return
+    if (phase !== 'playing' || isVsPaused) return
     const timer = window.setInterval(() => {
       setTimeLeft((seconds) => {
         if (seconds <= 1) {
@@ -460,7 +491,7 @@ export function GamePage() {
       })
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [phase, roundIndex, finishRound])
+  }, [phase, roundIndex, finishRound, isVsPaused])
 
   const myMember = useMemo(
     () => (user ? lobbyMembers.find((member) => member.userId === user.id) : undefined),
@@ -607,11 +638,46 @@ export function GamePage() {
   }
 
   function openGuessModal() {
-    if (phase !== 'playing') return
+    if (phase !== 'playing' || isVsPaused) return
     setGuessModalOpen(true)
   }
 
-  const winner = leaderboard[0] ?? null
+  const displayWinner = useMemo(() => {
+    if (!isVsMatch || !vsForfeitUserId || leaderboard.length < 2) {
+      return leaderboard[0] ?? null
+    }
+    return leaderboard.find((row) => row.userId !== vsForfeitUserId) ?? leaderboard[0] ?? null
+  }, [isVsMatch, leaderboard, vsForfeitUserId])
+
+  const opponentMember = useMemo(
+    () =>
+      user ? lobbyMembers.find((member) => member.userId !== user.id) : undefined,
+    [lobbyMembers, user],
+  )
+
+  async function handleRankedResume() {
+    if (!config?.code || vsPauseActionPending) return
+    setVsPauseActionPending(true)
+    const { error } = await resumeVsMatch(config.code)
+    setVsPauseActionPending(false)
+    if (error) {
+      setSyncError(error)
+      return
+    }
+    setSyncError(null)
+  }
+
+  async function handleRankedForfeit() {
+    if (!config?.code || vsPauseActionPending) return
+    setVsPauseActionPending(true)
+    const { error } = await forfeitVsMatch(config.code)
+    setVsPauseActionPending(false)
+    if (error) {
+      setSyncError(error)
+      return
+    }
+    setSyncError(null)
+  }
 
   function leaveGame() {
     if (phase === 'finished') {
@@ -627,10 +693,10 @@ export function GamePage() {
 
     if (isMultiplayer && config?.code && user) {
       if (isVsMatch) {
-        void setLobbyMemberInLobby(config.code, user.id, true)
-        clearActiveGame()
-        clearActiveLobby()
-        navigate('/home', { replace: true, state: { stayOnHome: true } })
+        if (isVsPaused) return
+        void pauseVsMatch(config.code).then(({ error }) => {
+          if (error) setSyncError(error)
+        })
         return
       }
 
@@ -665,10 +731,16 @@ export function GamePage() {
           <button
             type="button"
             className="game-hud__btn"
-            aria-label="Leave game"
+            aria-label={
+              isVsMatch && phase !== 'finished' ? 'Pause match' : 'Leave game'
+            }
             onClick={() => leaveGame()}
           >
-            <ArrowLeft size={20} strokeWidth={2} />
+            {isVsMatch && phase !== 'finished' ? (
+              <Pause size={20} strokeWidth={2} />
+            ) : (
+              <ArrowLeft size={20} strokeWidth={2} />
+            )}
           </button>
           <span className="game-hud__round">
             Round {Math.min(roundIndex + 1, totalRounds)} / {totalRounds}
@@ -795,22 +867,29 @@ export function GamePage() {
         {phase === 'finished' ? (
           <section className="game-finish">
             <h1 className="game-finish__title">Game over</h1>
-            {isMultiplayer && winner ? (
+            {isMultiplayer && displayWinner ? (
               <>
+                {isVsMatch && vsForfeitUserId ? (
+                  <p className="game-finish__forfeit-note">
+                    {user?.id === vsForfeitUserId
+                      ? 'You forfeited this match.'
+                      : `${lobbyMembers.find((m) => m.userId === vsForfeitUserId)?.displayName ?? 'Opponent'} forfeited.`}
+                  </p>
+                ) : null}
                 <div className="game-finish__winner-block">
                   <div className="game-finish__winner-avatar-wrap">
-                    {user?.id === winner.userId ? (
+                    {user?.id === displayWinner.userId ? (
                       <UserAvatar
                         className="game-finish__winner-avatar"
-                        avatarUrl={winner.avatarUrl}
+                        avatarUrl={displayWinner.avatarUrl}
                         iconSize={56}
                       />
                     ) : (
                       <UserProfileAvatarTrigger
                         profile={{
-                          userId: winner.userId,
-                          displayName: winner.displayName,
-                          avatarUrl: winner.avatarUrl ?? null,
+                          userId: displayWinner.userId,
+                          displayName: displayWinner.displayName,
+                          avatarUrl: displayWinner.avatarUrl ?? null,
                         }}
                         className="game-finish__winner-avatar"
                         iconSize={56}
@@ -820,8 +899,10 @@ export function GamePage() {
                       <Crown size={22} strokeWidth={2} fill="currentColor" />
                     </span>
                   </div>
-                  <p className="game-finish__winner">{winner.displayName} wins!</p>
-                  <p className="game-finish__score">{winner.totalPoints.toLocaleString()} points</p>
+                  <p className="game-finish__winner">{displayWinner.displayName} wins!</p>
+                  <p className="game-finish__score">
+                    {displayWinner.totalPoints.toLocaleString()} points
+                  </p>
                 </div>
                 <ul className="game-finish__list game-finish__list--standings">
                   {leaderboard.map((player, index) => (
@@ -922,6 +1003,56 @@ export function GamePage() {
               Home
             </button>
           </section>
+        ) : null}
+
+        {isVsMatch && isVsPaused && phase !== 'finished' ? (
+          <div className="resume-game-backdrop" role="presentation">
+            <div
+              className="resume-game-modal vs-pause-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="vs-pause-title"
+            >
+              <h2 id="vs-pause-title" className="resume-game-modal__title">
+                Match paused
+              </h2>
+              {isVsPauseInitiator ? (
+                <>
+                  <p className="resume-game-modal__text">
+                    Resume playing, or forfeit and lose this ranked match (including ELO).
+                  </p>
+                  <div className="resume-game-modal__actions">
+                    <button
+                      type="button"
+                      className="resume-game-modal__secondary"
+                      disabled={vsPauseActionPending}
+                      onClick={() => void handleRankedForfeit()}
+                    >
+                      Forfeit
+                    </button>
+                    <button
+                      type="button"
+                      className="resume-game-modal__primary"
+                      disabled={vsPauseActionPending}
+                      onClick={() => void handleRankedResume()}
+                    >
+                      {vsPauseActionPending ? 'Please wait…' : 'Resume'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="resume-game-modal__text">
+                  Waiting for{' '}
+                  <strong>
+                    {opponentMember?.displayName ??
+                      lobbyMembers.find((m) => m.userId === vsPausedByUserId)?.displayName ??
+                      'your opponent'}
+                  </strong>{' '}
+                  to resume or forfeit…
+                </p>
+              )}
+            </div>
+          </div>
         ) : null}
       </main>
     </div>

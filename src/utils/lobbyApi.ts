@@ -32,10 +32,13 @@ export type LobbyRoom = LobbyNavigationState & {
   gamePhase: 'playing' | 'finished'
   currentRoundStartedAt: string | null
   gameStartedAt: string | null
+  vsPausedByUserId?: string | null
+  vsPauseStartedAt?: string | null
+  vsForfeitUserId?: string | null
 }
 
 const LOBBY_ROOM_COLUMNS =
-  'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase, current_round_started_at, started_at, match_kind'
+  'code, host_id, game_mode, rounds, time_minutes, status, location_ids, current_round, game_phase, current_round_started_at, started_at, match_kind, vs_paused_by_user_id, vs_pause_started_at, vs_forfeit_user_id'
 
 type LobbyRow = {
   code: string
@@ -50,6 +53,9 @@ type LobbyRow = {
   current_round_started_at: string | null
   started_at: string | null
   match_kind?: MatchKind | null
+  vs_paused_by_user_id?: string | null
+  vs_pause_started_at?: string | null
+  vs_forfeit_user_id?: string | null
 }
 
 function rowMatchKind(value: unknown): MatchKind {
@@ -88,6 +94,9 @@ function rowToRoom(row: LobbyRow): LobbyRoom {
     gamePhase: row.game_phase ?? 'playing',
     currentRoundStartedAt: row.current_round_started_at ?? null,
     gameStartedAt: row.started_at ?? null,
+    vsPausedByUserId: row.vs_paused_by_user_id ?? null,
+    vsPauseStartedAt: row.vs_pause_started_at ?? null,
+    vsForfeitUserId: row.vs_forfeit_user_id ?? null,
   }
 }
 
