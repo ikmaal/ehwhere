@@ -25,3 +25,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Duplicate working copies (canonical assets are in public/)
+/ehwhere_*.*
+/create_lobby.jpg

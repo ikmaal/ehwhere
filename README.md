@@ -2,6 +2,17 @@
 
 Singapore-themed GeoGuessr-style mobile web app (Vite + React + TypeScript).
 
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| [`src/`](./src/) | React app (pages, components, utils, data) |
+| [`public/`](./public/) | Static images, video, PWA manifest — [asset notes](./public/README.md) |
+| [`supabase/`](./supabase/) | SQL scripts for Supabase — [index](./supabase/README.md) |
+| [`src/data/source/`](./src/data/source/) | Optional source data (e.g. boundary GeoJSON); runtime uses processed files in `src/data/` |
+
+Put new **images and media in `public/`** only, not the repo root.
+
 ## Local development
 
 ```bash
