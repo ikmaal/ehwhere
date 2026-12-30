@@ -150,6 +150,14 @@
   color: #1e3a5f;
 }
 
+.resume-game-modal__error {
+  margin: -8px 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #b91c1c;
+}
+
 .resume-game-modal__actions {
   display: flex;
   gap: 10px;
@@ -4395,6 +4403,10 @@
   border-bottom: 1px solid #eef0f3;
   background: #ffffff;
   font-family: 'Plus Jakarta Sans', var(--font);
+}
+
+.game-hud--results {
+  grid-template-columns: 1fr auto auto;
 }
 
 .game-hud__btn {

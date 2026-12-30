@@ -7,11 +7,20 @@ import { isRegisteredUser } from '../utils/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { formatLobbyCodeInput, loadActiveLobby, type LobbyNavigationState } from '../utils/lobby'
 import { persistInProgressGame } from '../utils/rejoinGame'
-import { fetchInProgressLobbyGame, fetchLobbyRoom } from '../utils/lobbyApi'
+import {
+  fetchInProgressLobbyGame,
+  fetchLobbyRoom,
+  setLobbyMemberInLobby,
+} from '../utils/lobbyApi'
 import {
   dismissResumeGamePrompt,
   isResumeGameDismissed,
 } from '../utils/resumeGamePrompt'
+import {
+  forfeitVsMatch,
+  pauseVsMatch,
+  resumeVsMatch,
+} from '../utils/vsMatchmakingApi'
 
 const homeHeroUrl = `${import.meta.env.BASE_URL}ehwhere_home_page.png`
 
@@ -40,6 +49,7 @@ export function HomePage() {
     locationIds: string[]
   } | null>(null)
   const [resumeBusy, setResumeBusy] = useState(false)
+  const [resumeError, setResumeError] = useState<string | null>(null)
 
   useEffect(() => {
     const joinLobby = state?.joinLobby
@@ -113,6 +123,7 @@ export function HomePage() {
     if (!resumeOffer || resumeBusy) return
 
     setResumeBusy(true)
+    setResumeError(null)
     if (!user) {
       setResumeBusy(false)
       return
@@ -120,7 +131,50 @@ export function HomePage() {
 
     await ensureLobbySession()
 
+    const isRanked = resumeOffer.lobby.matchKind === 'vs'
+    const lobbyCode = resumeOffer.lobby.code
+
+    if (isRanked) {
+      const inLobbyErr = await setLobbyMemberInLobby(lobbyCode, user.id, false)
+      if (inLobbyErr) {
+        setResumeError(inLobbyErr)
+        setResumeBusy(false)
+        return
+      }
+      await pauseVsMatch(lobbyCode)
+      const { error: resumeError } = await resumeVsMatch(lobbyCode)
+      if (resumeError) {
+        setResumeError(resumeError)
+        setResumeBusy(false)
+        return
+      }
+    }
+
     const gameState = persistInProgressGame(resumeOffer)
+    setResumeOffer(null)
+    setResumeBusy(false)
+    navigate('/game', { state: gameState })
+  }
+
+  async function handleForfeitRankedMatch() {
+    if (!resumeOffer || resumeBusy || !user) return
+
+    setResumeBusy(true)
+    setResumeError(null)
+    const lobbyCode = resumeOffer.lobby.code
+
+    await ensureLobbySession()
+    await pauseVsMatch(lobbyCode)
+    const { error } = await forfeitVsMatch(lobbyCode)
+    if (error) {
+      setResumeError(error)
+      setResumeBusy(false)
+      return
+    }
+
+    dismissResumeGamePrompt(lobbyCode)
+    const gameState = persistInProgressGame(resumeOffer)
+    setResumeOffer(null)
     setResumeBusy(false)
     navigate('/game', { state: gameState })
   }
@@ -130,6 +184,7 @@ export function HomePage() {
       dismissResumeGamePrompt(resumeOffer.lobby.code)
     }
     setResumeOffer(null)
+    setResumeError(null)
   }
 
   if (gate.status === 'loading') {
@@ -235,8 +290,11 @@ export function HomePage() {
           open={resumeOffer != null}
           lobbyCode={resumeOffer?.lobby.code ?? ''}
           busy={resumeBusy}
+          variant={resumeOffer?.lobby.matchKind === 'vs' ? 'ranked' : 'friends'}
+          errorMessage={resumeError}
           onRejoin={() => void handleRejoinGame()}
           onDismiss={handleDismissResume}
+          onForfeit={() => void handleForfeitRankedMatch()}
         />
       </main>
   )

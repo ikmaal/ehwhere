@@ -62,6 +62,7 @@ import { recordFinishedLobbyGame } from '../utils/gameHistoryApi'
 import { submitSoloLeaderboardScore } from '../utils/soloLeaderboardApi'
 import { roundScoreComment } from '../utils/roundComments'
 import { clearActiveLobby, saveActiveLobby } from '../utils/lobby'
+import { useRankedPauseOnAppBackground } from '../hooks/useRankedPauseOnAppBackground'
 import {
   applyVsElo,
   forfeitVsMatch,
@@ -162,6 +163,12 @@ export function GamePage() {
 
   const isVsPaused = Boolean(vsPausedByUserId)
   const isVsPauseInitiator = Boolean(user?.id && vsPausedByUserId === user.id)
+
+  useRankedPauseOnAppBackground({
+    enabled: isVsMatch && isMultiplayer,
+    lobbyCode: config?.code,
+    isFinished: phase === 'finished',
+  })
 
   const timePressure = isTimePressureMode(config?.gameMode ?? '')
   const isHost = !isMultiplayer || (user?.id != null && user.id === hostId)
@@ -727,21 +734,21 @@ export function GamePage() {
   return (
     <div className="phone phone--game">
       <main className="screen screen--game">
-        <header className="game-hud">
-          <button
-            type="button"
-            className="game-hud__btn"
-            aria-label={
-              isVsMatch && phase !== 'finished' ? 'Pause match' : 'Leave game'
-            }
-            onClick={() => leaveGame()}
-          >
-            {isVsMatch && phase !== 'finished' ? (
-              <Pause size={20} strokeWidth={2} />
-            ) : (
-              <ArrowLeft size={20} strokeWidth={2} />
-            )}
-          </button>
+        <header className={`game-hud${phase === 'finished' ? ' game-hud--results' : ''}`}>
+          {phase !== 'finished' ? (
+            <button
+              type="button"
+              className="game-hud__btn"
+              aria-label={isVsMatch ? 'Pause match' : 'Leave game'}
+              onClick={() => leaveGame()}
+            >
+              {isVsMatch ? (
+                <Pause size={20} strokeWidth={2} />
+              ) : (
+                <ArrowLeft size={20} strokeWidth={2} />
+              )}
+            </button>
+          ) : null}
           <span className="game-hud__round">
             Round {Math.min(roundIndex + 1, totalRounds)} / {totalRounds}
             {timePressure ? <span className="game-hud__mode"> · Time Pressure</span> : null}
