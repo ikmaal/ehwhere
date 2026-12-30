@@ -569,6 +569,59 @@ async function insertHostMember(code: string, user: User) {
   return error?.message ?? null
 }
 
+export type LobbySettingsUpdate = {
+  gameMode: string
+  rounds: number
+  timeMinutes: number
+}
+
+export async function updateLobbySettings(
+  code: string,
+  hostUserId: string,
+  settings: LobbySettingsUpdate,
+): Promise<{ room: LobbyRoom | null; error: string | null }> {
+  if (!isSupabaseConfigured) {
+    return { room: null, error: 'Online lobbies require Supabase. Check your .env.local settings.' }
+  }
+
+  const supabase = getSupabase()
+  const normalized = normalizeLobbyCode(code)
+  const room = await fetchLobbyRoom(normalized)
+  if (!room) {
+    return { room: null, error: 'Lobby not found.' }
+  }
+  if (room.hostId !== hostUserId) {
+    return { room: null, error: 'Only the host can change lobby settings.' }
+  }
+  if (room.matchKind === 'vs') {
+    return { room: null, error: 'Ranked match settings cannot be changed here.' }
+  }
+
+  const canEdit =
+    room.status === 'waiting' ||
+    (room.status === 'playing' && room.gamePhase === 'finished')
+  if (!canEdit) {
+    return { room: null, error: 'Settings cannot be changed while a game is in progress.' }
+  }
+
+  const { error: updateError } = await supabase
+    .from('lobbies')
+    .update({
+      game_mode: settings.gameMode,
+      rounds: settings.rounds,
+      time_minutes: settings.timeMinutes,
+    })
+    .eq('code', normalized)
+    .eq('host_id', hostUserId)
+
+  if (updateError) {
+    return { room: null, error: updateError.message }
+  }
+
+  const refreshed = await fetchLobbyRoom(normalized)
+  return { room: refreshed, error: null }
+}
+
 export async function createOnlineLobby(
   settings: Omit<LobbyNavigationState, 'code'>,
   user: User,

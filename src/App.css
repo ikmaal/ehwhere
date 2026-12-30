@@ -2915,12 +2915,109 @@
 .lobby-settings-card__head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
   margin-bottom: 10px;
   font-family: 'Plus Jakarta Sans', var(--font);
   font-size: 14px;
   font-weight: 700;
   color: #6d737b;
+}
+
+.lobby-settings-card__head-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lobby-settings-card__edit-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 999px;
+  background: #1c1c1e;
+  color: #ffffff;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lobby-settings-card__edit-btn--secondary {
+  background: #ffffff;
+  color: #4d535b;
+  border: 1px solid #e0e0e0;
+}
+
+.lobby-settings-card__edit-btn:disabled {
+  opacity: 0.55;
+}
+
+.lobby-settings-card--editing {
+  border-color: #d8dce2;
+  background: #fafafa;
+}
+
+.lobby-settings-row--button {
+  width: 100%;
+  margin: 0;
+  padding: 14px 0;
+  border: none;
+  border-bottom: 1px solid #e4e4e4;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lobby-settings-row--stepper {
+  grid-template-columns: 20px 1fr auto;
+}
+
+.lobby-settings-row__stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lobby-settings-row__step-btn {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e4e4e4;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #4d535b;
+}
+
+.lobby-settings-row__step-btn:disabled {
+  opacity: 0.4;
+}
+
+.lobby-settings-row__step-value {
+  min-width: 3.5rem;
+  text-align: center;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  color: #35393f;
+}
+
+.lobby-settings-cancel {
+  display: block;
+  width: 100%;
+  margin: 4px 0 8px;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: #8b919a;
 }
 
 .lobby-settings-row {

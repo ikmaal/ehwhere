@@ -7,8 +7,11 @@ import {
   MapPin,
   Layers,
   Clock,
+  ChevronLeft,
   ChevronRight,
   Play,
+  Pencil,
+  Check,
 } from 'lucide-react'
 import {
   formatTimePerRound,
@@ -38,14 +41,18 @@ import {
   startOnlineGame,
   subscribeLobbyRoom,
   updateLobbyMemberDisplayName,
+  updateLobbySettings,
   type LobbyMember,
   type LobbyRoom,
 } from '../utils/lobbyApi'
 import { locationIdsForRoundsAsync, lobbyToGameState, saveActiveGame } from '../utils/game'
 import { createLobbyChatConnection } from '../utils/lobbyChat'
+import { GAME_MODE_HINTS, GAME_MODES, type GameMode } from '../utils/gameModes'
 
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 const MAX_PLAYERS = 5
+const ROUND_OPTIONS = [1, 2, 3, 4, 5] as const
+const TIME_OPTIONS = [1, 2, 3, 4, 5] as const
 const LOBBY_CHAT_BUBBLE_MS = 5000
 const LOBBY_CHAT_MAX_LENGTH = 80
 const HOST_TRANSFER_POPUP_MS = 6500
@@ -90,6 +97,14 @@ export function LobbyPage() {
   const hostTrackingReadyRef = useRef(false)
   const hostTransferTimerRef = useRef<number | null>(null)
   const [hostTransferNotice, setHostTransferNotice] = useState<string | null>(null)
+  const [settingsEditMode, setSettingsEditMode] = useState(false)
+  const [settingsSaving, setSettingsSaving] = useState(false)
+  const [settingsDraft, setSettingsDraft] = useState({
+    gameMode: 'Classic' as GameMode,
+    rounds: 5,
+    timeMinutes: 3,
+  })
+  const [settingsModePickerOpen, setSettingsModePickerOpen] = useState(false)
 
   const dismissHostTransferNotice = useCallback(() => {
     if (hostTransferTimerRef.current != null) {
@@ -392,6 +407,92 @@ export function LobbyPage() {
   const playerCount = roster.length
   const emptySlots = Math.max(0, MAX_PLAYERS - playerCount)
   const isGuest = Boolean(user && isGuestUser(user))
+
+  const canEditLobbySettings =
+    isHost &&
+    awaitingReadyUp &&
+    playersStillInGame.length === 0 &&
+    room?.matchKind !== 'vs'
+
+  const roundDraftIndex = ROUND_OPTIONS.indexOf(
+    settingsDraft.rounds as (typeof ROUND_OPTIONS)[number],
+  )
+  const safeRoundDraftIndex = roundDraftIndex === -1 ? 0 : roundDraftIndex
+  const timeDraftIndex = TIME_OPTIONS.indexOf(
+    settingsDraft.timeMinutes as (typeof TIME_OPTIONS)[number],
+  )
+  const safeTimeDraftIndex = timeDraftIndex === -1 ? 0 : timeDraftIndex
+
+  function beginSettingsEdit() {
+    setSettingsDraft({
+      gameMode: (gameMode as GameMode) || 'Classic',
+      rounds,
+      timeMinutes,
+    })
+    setSettingsEditMode(true)
+    setLobbyError(null)
+  }
+
+  function cancelSettingsEdit() {
+    setSettingsEditMode(false)
+    setSettingsModePickerOpen(false)
+  }
+
+  async function saveSettingsEdit() {
+    if (!lobby?.code || settingsSaving) return
+
+    setSettingsSaving(true)
+    setLobbyError(null)
+
+    const nextSettings = {
+      gameMode: settingsDraft.gameMode,
+      rounds: settingsDraft.rounds,
+      timeMinutes: settingsDraft.timeMinutes,
+    }
+
+    if (onlineLobby && user) {
+      const { room: updated, error } = await updateLobbySettings(
+        lobby.code,
+        user.id,
+        nextSettings,
+      )
+      setSettingsSaving(false)
+      if (error) {
+        setLobbyError(error)
+        return
+      }
+      if (updated) {
+        setRoom(updated)
+        const navigation = lobbyRoomToNavigation(updated)
+        saveActiveLobby(navigation)
+        navigate('/lobby', { replace: true, state: navigation })
+      }
+    } else {
+      const navigation: LobbyNavigationState = { code: lobby.code, ...nextSettings }
+      saveActiveLobby(navigation)
+      navigate('/lobby', { replace: true, state: navigation })
+      setSettingsSaving(false)
+    }
+
+    setSettingsEditMode(false)
+    setSettingsModePickerOpen(false)
+  }
+
+  function changeSettingsRounds(delta: number) {
+    const nextIndex = Math.min(
+      ROUND_OPTIONS.length - 1,
+      Math.max(0, safeRoundDraftIndex + delta),
+    )
+    setSettingsDraft((prev) => ({ ...prev, rounds: ROUND_OPTIONS[nextIndex]! }))
+  }
+
+  function changeSettingsTime(delta: number) {
+    const nextIndex = Math.min(
+      TIME_OPTIONS.length - 1,
+      Math.max(0, safeTimeDraftIndex + delta),
+    )
+    setSettingsDraft((prev) => ({ ...prev, timeMinutes: TIME_OPTIONS[nextIndex]! }))
+  }
 
   function openGuestNameEditor() {
     if (!user) return
@@ -714,36 +815,135 @@ export function LobbyPage() {
           </p>
         ) : null}
 
-        <section className="lobby-settings-card" aria-label="Lobby settings">
+        <section
+          className={`lobby-settings-card${settingsEditMode ? ' lobby-settings-card--editing' : ''}`}
+          aria-label="Lobby settings"
+        >
           <div className="lobby-settings-card__head">
-            <Settings size={18} strokeWidth={2} />
-            <span>Lobby Settings</span>
+            <div className="lobby-settings-card__head-title">
+              <Settings size={18} strokeWidth={2} />
+              <span>Lobby Settings</span>
+            </div>
+            {canEditLobbySettings ? (
+              settingsEditMode ? (
+                <button
+                  type="button"
+                  className="lobby-settings-card__edit-btn"
+                  disabled={settingsSaving}
+                  onClick={() => void saveSettingsEdit()}
+                >
+                  <Check size={16} strokeWidth={2.5} />
+                  {settingsSaving ? 'Saving…' : 'Done'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="lobby-settings-card__edit-btn lobby-settings-card__edit-btn--secondary"
+                  onClick={beginSettingsEdit}
+                >
+                  <Pencil size={15} strokeWidth={2} />
+                  Edit
+                </button>
+              )
+            ) : null}
           </div>
 
-          <div className="lobby-settings-row">
-            <MapPin size={18} strokeWidth={2} aria-hidden />
-            <span className="lobby-settings-row__label">Game Mode</span>
-            <span className="lobby-settings-row__value">
-              {gameMode}
-              <ChevronRight size={16} strokeWidth={2} />
-            </span>
-          </div>
-          <div className="lobby-settings-row">
-            <Layers size={18} strokeWidth={2} aria-hidden />
-            <span className="lobby-settings-row__label">Rounds</span>
-            <span className="lobby-settings-row__value">
-              {rounds}
-              <ChevronRight size={16} strokeWidth={2} />
-            </span>
-          </div>
-          <div className="lobby-settings-row lobby-settings-row--last">
-            <Clock size={18} strokeWidth={2} aria-hidden />
-            <span className="lobby-settings-row__label">Time per Round</span>
-            <span className="lobby-settings-row__value">
-              {formatTimePerRound(timeMinutes)}
-              <ChevronRight size={16} strokeWidth={2} />
-            </span>
-          </div>
+          {settingsEditMode ? (
+            <>
+              <button
+                type="button"
+                className="lobby-settings-row lobby-settings-row--button"
+                onClick={() => setSettingsModePickerOpen(true)}
+              >
+                <MapPin size={18} strokeWidth={2} aria-hidden />
+                <span className="lobby-settings-row__label">Game Mode</span>
+                <span className="lobby-settings-row__value">
+                  {settingsDraft.gameMode}
+                  <ChevronRight size={16} strokeWidth={2} />
+                </span>
+              </button>
+              <div className="lobby-settings-row lobby-settings-row--stepper">
+                <Layers size={18} strokeWidth={2} aria-hidden />
+                <span className="lobby-settings-row__label">Rounds</span>
+                <div className="lobby-settings-row__stepper">
+                  <button
+                    type="button"
+                    className="lobby-settings-row__step-btn"
+                    aria-label="Fewer rounds"
+                    disabled={safeRoundDraftIndex <= 0}
+                    onClick={() => changeSettingsRounds(-1)}
+                  >
+                    <ChevronLeft size={18} strokeWidth={2.25} />
+                  </button>
+                  <span className="lobby-settings-row__step-value">{settingsDraft.rounds}</span>
+                  <button
+                    type="button"
+                    className="lobby-settings-row__step-btn"
+                    aria-label="More rounds"
+                    disabled={safeRoundDraftIndex >= ROUND_OPTIONS.length - 1}
+                    onClick={() => changeSettingsRounds(1)}
+                  >
+                    <ChevronRight size={18} strokeWidth={2.25} />
+                  </button>
+                </div>
+              </div>
+              <div className="lobby-settings-row lobby-settings-row--last lobby-settings-row--stepper">
+                <Clock size={18} strokeWidth={2} aria-hidden />
+                <span className="lobby-settings-row__label">Time per Round</span>
+                <div className="lobby-settings-row__stepper">
+                  <button
+                    type="button"
+                    className="lobby-settings-row__step-btn"
+                    aria-label="Less time per round"
+                    disabled={safeTimeDraftIndex <= 0}
+                    onClick={() => changeSettingsTime(-1)}
+                  >
+                    <ChevronLeft size={18} strokeWidth={2.25} />
+                  </button>
+                  <span className="lobby-settings-row__step-value">
+                    {formatTimePerRound(settingsDraft.timeMinutes)}
+                  </span>
+                  <button
+                    type="button"
+                    className="lobby-settings-row__step-btn"
+                    aria-label="More time per round"
+                    disabled={safeTimeDraftIndex >= TIME_OPTIONS.length - 1}
+                    onClick={() => changeSettingsTime(1)}
+                  >
+                    <ChevronRight size={18} strokeWidth={2.25} />
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="lobby-settings-cancel"
+                disabled={settingsSaving}
+                onClick={cancelSettingsEdit}
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="lobby-settings-row">
+                <MapPin size={18} strokeWidth={2} aria-hidden />
+                <span className="lobby-settings-row__label">Game Mode</span>
+                <span className="lobby-settings-row__value">{gameMode}</span>
+              </div>
+              <div className="lobby-settings-row">
+                <Layers size={18} strokeWidth={2} aria-hidden />
+                <span className="lobby-settings-row__label">Rounds</span>
+                <span className="lobby-settings-row__value">{rounds}</span>
+              </div>
+              <div className="lobby-settings-row lobby-settings-row--last">
+                <Clock size={18} strokeWidth={2} aria-hidden />
+                <span className="lobby-settings-row__label">Time per Round</span>
+                <span className="lobby-settings-row__value">
+                  {formatTimePerRound(timeMinutes)}
+                </span>
+              </div>
+            </>
+          )}
         </section>
 
         <form className="lobby-chat" onSubmit={handleLobbyChatSubmit}>
@@ -811,6 +1011,49 @@ export function LobbyPage() {
           </button>
         ) : null}
       </div>
+
+      {settingsModePickerOpen ? (
+        <div
+          className="lobby-picker-backdrop"
+          role="presentation"
+          onClick={() => setSettingsModePickerOpen(false)}
+        >
+          <div
+            className="lobby-picker"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lobby-settings-picker-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="lobby-settings-picker-title" className="lobby-picker__title">
+              Game Mode
+            </h2>
+            <ul className="lobby-picker__list">
+              {GAME_MODES.map((mode) => {
+                const selected = settingsDraft.gameMode === mode
+                return (
+                  <li key={mode}>
+                    <button
+                      type="button"
+                      className={`lobby-picker__item${selected ? ' lobby-picker__item--selected' : ''}`}
+                      onClick={() => {
+                        setSettingsDraft((prev) => ({ ...prev, gameMode: mode }))
+                        setSettingsModePickerOpen(false)
+                      }}
+                    >
+                      <span className="lobby-picker__item-text">
+                        <span>{mode}</span>
+                        <span className="lobby-picker__item-hint">{GAME_MODE_HINTS[mode]}</span>
+                      </span>
+                      {selected ? <Check size={18} strokeWidth={2.5} /> : null}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </div>
+      ) : null}
     </main>
   )
 }
