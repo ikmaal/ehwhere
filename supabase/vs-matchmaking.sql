@@ -127,6 +127,60 @@ $$;
 -- Queue RPCs
 -- ---------------------------------------------------------------------------
 
+create or replace function public.vs_queue_lobby_is_resumable(p_code text)
+returns boolean
+language sql
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.lobbies l
+    where l.code = upper(trim(p_code))
+      and l.match_kind = 'vs'
+      and coalesce(l.game_phase, 'playing') <> 'finished'
+      and (
+        (
+          l.status = 'waiting'
+          and l.created_at >= now() - interval '20 minutes'
+        )
+        or (
+          l.status = 'playing'
+          and l.game_phase = 'playing'
+        )
+      )
+  );
+$$;
+
+revoke all on function public.vs_queue_lobby_is_resumable(text) from public;
+grant execute on function public.vs_queue_lobby_is_resumable(text) to authenticated;
+
+create or replace function public.clear_stale_vs_queue_for_user(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_user_id is null then
+    return;
+  end if;
+
+  delete from public.vs_queue q
+  where q.user_id = p_user_id
+    and q.matched_lobby_code is not null
+    and not public.vs_queue_lobby_is_resumable(q.matched_lobby_code);
+
+  delete from public.vs_queue q
+  where q.user_id = p_user_id
+    and q.matched_lobby_code is null
+    and q.joined_at < now() - interval '2 minutes';
+end;
+$$;
+
+revoke all on function public.clear_stale_vs_queue_for_user(uuid) from public;
+grant execute on function public.clear_stale_vs_queue_for_user(uuid) to authenticated;
+
 create or replace function public.leave_vs_queue()
 returns void
 language plpgsql
@@ -135,14 +189,34 @@ set search_path = public
 as $$
 declare
   v_uid uuid := auth.uid();
+  v_code text;
 begin
   if v_uid is null then
     raise exception 'Not authenticated';
   end if;
 
+  select q.matched_lobby_code into v_code
+  from public.vs_queue q
+  where q.user_id = v_uid;
+
   delete from public.vs_queue q
-  where q.user_id = v_uid
-    and q.matched_lobby_code is null;
+  where q.user_id = v_uid;
+
+  if v_code is not null then
+    update public.vs_queue q
+    set matched_lobby_code = null,
+        joined_at = now()
+    where q.matched_lobby_code = v_code
+      and q.user_id <> v_uid
+      and exists (
+        select 1
+        from public.lobbies l
+        where l.code = v_code
+          and l.match_kind = 'vs'
+          and l.status = 'waiting'
+          and coalesce(l.game_phase, 'playing') <> 'finished'
+      );
+  end if;
 end;
 $$;
 
@@ -173,6 +247,8 @@ begin
   perform public.ensure_player_elo(v_uid);
   select pe.elo into v_elo from public.player_elo pe where pe.user_id = v_uid;
 
+  perform public.clear_stale_vs_queue_for_user(v_uid);
+
   select * into v_row from public.vs_queue where user_id = v_uid;
   if not found then
     return jsonb_build_object('status', 'idle', 'your_elo', coalesce(v_elo, 1000));
@@ -180,6 +256,11 @@ begin
 
   if v_row.matched_lobby_code is null then
     return jsonb_build_object('status', 'waiting', 'your_elo', coalesce(v_elo, 1000));
+  end if;
+
+  if not public.vs_queue_lobby_is_resumable(v_row.matched_lobby_code) then
+    perform public.clear_stale_vs_queue_for_user(v_uid);
+    return jsonb_build_object('status', 'idle', 'your_elo', coalesce(v_elo, 1000));
   end if;
 
   select exists (
@@ -251,20 +332,6 @@ begin
     raise exception 'Display name required';
   end if;
 
-  -- Drop stale queue rows tied to ended or waiting lobbies
-  delete from public.vs_queue q
-  where q.user_id = v_uid
-    and q.matched_lobby_code is not null
-    and exists (
-      select 1
-      from public.lobbies l
-      where l.code = q.matched_lobby_code
-        and (
-          l.game_phase = 'finished'
-          or (l.status = 'waiting' and l.match_kind = 'vs')
-        )
-    );
-
   -- Re-queueing closes your open VS run (ELO applies on finished)
   update public.lobbies l
   set game_phase = 'finished'
@@ -304,7 +371,7 @@ begin
     where m.user_id = v_uid
       and l.match_kind = 'vs'
       and l.status = 'playing'
-      and l.game_phase is distinct from 'finished'
+      and l.game_phase = 'playing'
       and m.in_lobby = false
       and coalesce(l.started_at, now()) > now() - interval '20 minutes'
       and exists (
@@ -318,24 +385,25 @@ begin
     raise exception 'Finish your current ranked match before joining matchmaking';
   end if;
 
+  perform public.clear_stale_vs_queue_for_user(v_uid);
+
+  delete from public.vs_queue q
+  where q.matched_lobby_code is null
+    and q.joined_at < now() - interval '2 minutes'
+    and q.user_id <> v_uid;
+
   perform public.ensure_player_elo(v_uid);
   select pe.elo into v_elo from public.player_elo pe where pe.user_id = v_uid;
 
   select * into v_existing from public.vs_queue where user_id = v_uid;
   if found then
-    if v_existing.matched_lobby_code is not null then
+    if v_existing.matched_lobby_code is not null
+      and public.vs_queue_lobby_is_resumable(v_existing.matched_lobby_code) then
       return public.get_vs_queue_status();
     end if;
-    update public.vs_queue
-    set display_name = trim(p_display_name),
-        avatar_url = nullif(trim(p_avatar_url), '')
-    where user_id = v_uid;
-    return jsonb_build_object('status', 'waiting', 'your_elo', coalesce(v_elo, 1000));
-  end if;
 
-  delete from public.vs_queue q
-  where q.matched_lobby_code is null
-    and q.joined_at < now() - interval '2 minutes';
+    delete from public.vs_queue where user_id = v_uid;
+  end if;
 
   select * into v_opponent
   from public.vs_queue q
@@ -348,7 +416,12 @@ begin
 
   if not found then
     insert into public.vs_queue (user_id, display_name, avatar_url)
-    values (v_uid, trim(p_display_name), nullif(trim(p_avatar_url), ''));
+    values (v_uid, trim(p_display_name), nullif(trim(p_avatar_url), ''))
+    on conflict (user_id) do update
+      set display_name = excluded.display_name,
+          avatar_url = excluded.avatar_url,
+          joined_at = now(),
+          matched_lobby_code = null;
     return jsonb_build_object('status', 'waiting', 'your_elo', coalesce(v_elo, 1000));
   end if;
 

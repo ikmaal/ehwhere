@@ -1,7 +1,7 @@
 import type { User } from '@supabase/supabase-js'
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
 import { getAvatarUrl, getDisplayName } from './auth'
-import { fetchLobbyMembers } from './lobbyApi'
+import { fetchLobbyMembers, fetchLobbyRoom, type LobbyRoom } from './lobbyApi'
 import { normalizeLobbyCode } from './lobby'
 
 export type VsOpponentPreview = {
@@ -68,6 +68,19 @@ export type ApplyVsEloResult = {
 }
 
 const VS_QUEUE_POLL_MS = 800
+
+function isVsQueueMatchResumable(room: LobbyRoom | null): boolean {
+  if (!room || room.matchKind !== 'vs') return false
+  if (room.gamePhase === 'finished') return false
+  if (room.status === 'playing' && room.gamePhase === 'playing') return true
+  return room.status === 'waiting'
+}
+
+async function clearStaleVsQueueMatch(userId: string): Promise<VsQueueIdle | VsQueueWaiting> {
+  await leaveVsQueue()
+  const eloRow = await fetchPlayerElo(userId)
+  return { status: 'idle', yourElo: eloRow?.elo ?? 1000 }
+}
 
 function parseOpponent(raw: Record<string, unknown> | null | undefined): VsOpponentPreview | null {
   if (!raw || typeof raw !== 'object') return null
@@ -219,12 +232,19 @@ export async function pollVsQueueStatus(userId: string): Promise<VsQueueStatus> 
     .maybeSingle()
 
   if (qRow?.matched_lobby_code) {
+    const lobbyCode = normalizeLobbyCode(qRow.matched_lobby_code)
+    const room = await fetchLobbyRoom(lobbyCode)
+    if (!isVsQueueMatchResumable(room)) {
+      return clearStaleVsQueueMatch(userId)
+    }
+
     const { data, error } = await supabase.rpc('get_vs_queue_status')
     if (!error && data) {
       const parsed = parseQueueStatus(data as Record<string, unknown>)
       if (parsed.status === 'matched') return parsed
+      if (parsed.status === 'waiting' || parsed.status === 'idle') return parsed
     }
-    return buildMatchedFromLobby(userId, qRow.matched_lobby_code)
+    return buildMatchedFromLobby(userId, lobbyCode)
   }
 
   if (qRow) {

@@ -57,6 +57,7 @@ Run these in the Supabase **SQL Editor** (order matters for a new project).
 
 Run only when you hit the issue described in the filename or in app copy:
 
+- [`fix-vs-queue-rematch.sql`](./fix-vs-queue-rematch.sql) — **ranked queue re-matches finished games; only pair with active searchers**
 - [`fix-profiles-permissions.sql`](./fix-profiles-permissions.sql)
 - [`fix-lobby-members-rls.sql`](./fix-lobby-members-rls.sql)
 - [`fix-app-feedback-permissions.sql`](./fix-app-feedback-permissions.sql)
