@@ -1776,6 +1776,33 @@
   border-radius: 16px;
 }
 
+.screen--create-lobby.screen--solo .create-lobby-hero-wrap {
+  overflow: hidden;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(26svh, 216px);
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+.screen--create-lobby.screen--solo .create-lobby-hero-wrap .create-lobby-illustration.solo-hero {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: min(42svh, 340px);
+  max-height: none;
+  object-fit: cover;
+  object-position: center 50%;
+}
+
+.screen--create-lobby.screen--solo .create-lobby-hero-wrap .solo-hero-placeholder {
+  width: 100%;
+  min-height: min(26svh, 216px);
+  max-height: min(26svh, 216px);
+  border-radius: 0;
+}
+
 .screen--create-lobby:has(.create-lobby-hero-wrap) .lobby-sheet {
   margin-top: 0;
   transform: none;

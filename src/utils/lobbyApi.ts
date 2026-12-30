@@ -687,6 +687,13 @@ export async function startOnlineGame(
   const canStartFresh = room.status === 'waiting'
   const canRematch = room.status === 'playing' && room.gamePhase === 'finished'
   if (!canStartFresh && !canRematch) {
+    if (
+      room.status === 'playing' &&
+      room.gamePhase === 'playing' &&
+      room.locationIds?.length
+    ) {
+      return null
+    }
     return 'A game is already in progress.'
   }
 
@@ -756,6 +763,14 @@ export async function startOnlineGame(
 
   if (error) return error.message
   if (!data) {
+    const after = await fetchLobbyRoom(normalized)
+    if (
+      after?.status === 'playing' &&
+      after.gamePhase === 'playing' &&
+      after.locationIds?.length
+    ) {
+      return null
+    }
     return 'Could not start the game. Refresh the lobby and try again.'
   }
   return null

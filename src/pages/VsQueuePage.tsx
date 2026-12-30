@@ -248,17 +248,19 @@ export function VsQueuePage() {
 
   useEffect(() => {
     const match = matchRef.current
-    if (phase !== 'matched' && phase !== 'starting') return
+    if (phase !== 'matched' && phase !== 'starting' && phase !== 'error') return
     if (matchIntro !== 'done') return
     if (!match || !user) return
 
     let cancelled = false
 
     const tryEnterPlayingRoom = async (code: string) => {
-      for (let attempt = 0; attempt < 8; attempt += 1) {
+      for (let attempt = 0; attempt < 20; attempt += 1) {
         if (cancelled || launchedRef.current) return
         const room = await fetchLobbyRoom(code)
         if (room?.status === 'playing' && room.locationIds?.length) {
+          setError(null)
+          setPhase((p) => (p === 'error' ? 'starting' : p))
           enterGame(room)
           return
         }
@@ -271,11 +273,13 @@ export function VsQueuePage() {
       const room = await fetchLobbyRoom(match.lobbyCode)
       if (cancelled || !room) return
       if (room.status === 'playing' && room.locationIds?.length) {
+        setError(null)
         enterGame(room)
         return
       }
 
-      if (!match.isHost) return
+      const isLobbyHost = room.hostId === user.id
+      if (!isLobbyHost) return
 
       const members = await fetchLobbyMembers(match.lobbyCode)
       if (cancelled) return
@@ -283,27 +287,44 @@ export function VsQueuePage() {
 
       startingRef.current = true
       setHostStarting(true)
-      let startError: string | null = null
       try {
-        const locationIds = await locationIdsForRoundsAsync(RANKED_ROUNDS)
+        let locationIds: string[]
+        try {
+          locationIds = await locationIdsForRoundsAsync(RANKED_ROUNDS)
+        } catch {
+          if (cancelled) return
+          setError('Could not prepare round locations. Try again.')
+          setPhase('error')
+          return
+        }
         if (cancelled) return
-        startError = await startOnlineGame(match.lobbyCode, user.id, locationIds)
+
+        const startError = await startOnlineGame(match.lobbyCode, user.id, locationIds)
+        if (cancelled) return
+
+        if (startError) {
+          const roomAfter = await fetchLobbyRoom(match.lobbyCode)
+          if (roomAfter?.status === 'playing' && roomAfter.locationIds?.length) {
+            setError(null)
+            enterGame(roomAfter)
+            return
+          }
+          setError(startError)
+          setPhase('error')
+          return
+        }
+
+        await tryEnterPlayingRoom(match.lobbyCode)
       } finally {
         startingRef.current = false
         setHostStarting(false)
       }
-      if (cancelled) return
-      if (startError) {
-        setError(startError)
-        setPhase('error')
-        return
-      }
-      await tryEnterPlayingRoom(match.lobbyCode)
     }
 
     const unsub = subscribeLobbyRoom(match.lobbyCode, {
       onRoomUpdate: (room) => {
         if (room.status === 'playing' && room.locationIds?.length) {
+          setError(null)
           enterGame(room)
         }
       },
