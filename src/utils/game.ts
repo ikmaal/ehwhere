@@ -27,6 +27,9 @@ export type GameNavigationState = {
   locationIds?: string[]
   /** Signed-in solo run; score counts toward the global solo leaderboard. */
   soloRanked?: boolean
+  /** One attempt per Singapore day; shared locations for all players. */
+  dailyChallenge?: boolean
+  dailyChallengeDate?: string
   matchKind?: MatchKind
 }
 

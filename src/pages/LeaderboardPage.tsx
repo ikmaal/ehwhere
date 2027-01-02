@@ -1,30 +1,89 @@
-import { useEffect, useState } from 'react'
-import { Crown, Loader2, Trophy } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Calendar, Crown, Loader2, Trophy } from 'lucide-react'
 import { UserProfileAvatarTrigger } from '../components/UserProfileAvatarTrigger'
 import { UserAvatar } from '../components/UserAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import { getAvatarUrl } from '../utils/auth'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { SeasonInfoModal } from '../components/SeasonInfoModal'
+import { DailyChallengeDateCalendar } from '../components/DailyChallengeDateCalendar'
+import {
+  DAILY_CHALLENGE_GAME_MODE,
+  DAILY_CHALLENGE_ROUNDS,
+  DAILY_CHALLENGE_TIME_MINUTES,
+  formatDailyChallengeResetCountdown,
+  getDailyChallengeDateKey,
+  msUntilDailyChallengeReset,
+} from '../utils/dailyChallenge'
+import {
+  formatChallengeDateLabel,
+  parseChallengeDateKey,
+} from '../utils/dailyChallengeCalendar'
+import {
+  fetchDailyChallengeLeaderboard,
+  type DailyChallengeLeaderboardRow,
+} from '../utils/dailyChallengeApi'
 import {
   fetchSoloLeaderboard,
   type SoloLeaderboardRow,
 } from '../utils/soloLeaderboardApi'
+import { formatRoundsLabel, formatTimeLabel } from '../utils/lobby'
 
 const leaderboardHeroUrl = `${import.meta.env.BASE_URL}ehwhere_leaderboard.jpg`
+const LEADERBOARD_LIMIT = 50
+
+type LeaderboardTab = 'solo' | 'daily'
+
+type LeaderboardRowView = {
+  userId: string
+  displayName: string
+  avatarUrl: string | null
+  score: number
+}
+
+function soloRowsToView(rows: SoloLeaderboardRow[]): LeaderboardRowView[] {
+  return rows.map((row) => ({
+    userId: row.userId,
+    displayName: row.displayName,
+    avatarUrl: row.avatarUrl,
+    score: row.bestScore,
+  }))
+}
+
+function dailyRowsToView(rows: DailyChallengeLeaderboardRow[]): LeaderboardRowView[] {
+  return rows.map((row) => ({
+    userId: row.userId,
+    displayName: row.displayName,
+    avatarUrl: row.avatarUrl,
+    score: row.totalScore,
+  }))
+}
 
 export function LeaderboardPage() {
   const { user } = useAuth()
-  const [rows, setRows] = useState<SoloLeaderboardRow[]>([])
-  const [loading, setLoading] = useState(true)
+  const [tab, setTab] = useState<LeaderboardTab>('solo')
+  const [soloRows, setSoloRows] = useState<LeaderboardRowView[]>([])
+  const [dailyRows, setDailyRows] = useState<LeaderboardRowView[]>([])
+  const [loadingSolo, setLoadingSolo] = useState(true)
+  const [loadingDaily, setLoadingDaily] = useState(true)
   const [seasonInfoOpen, setSeasonInfoOpen] = useState(false)
+  const [dailyResetLabel, setDailyResetLabel] = useState(() =>
+    formatDailyChallengeResetCountdown(msUntilDailyChallengeReset()),
+  )
+
+  const todayChallengeDate = getDailyChallengeDateKey()
+  const todayParts = parseChallengeDateKey(todayChallengeDate)
+  const [selectedDailyDate, setSelectedDailyDate] = useState(todayChallengeDate)
+  const [calendarViewYear, setCalendarViewYear] = useState(() => todayParts?.year ?? 2026)
+  const [calendarViewMonth, setCalendarViewMonth] = useState(() => todayParts?.month ?? 1)
+  const [dailyCalendarOpen, setDailyCalendarOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     void fetchSoloLeaderboard().then((list) => {
       if (!cancelled) {
-        setRows(list)
-        setLoading(false)
+        setSoloRows(soloRowsToView(list))
+        setLoadingSolo(false)
       }
     })
     return () => {
@@ -32,7 +91,54 @@ export function LeaderboardPage() {
     }
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    setLoadingDaily(true)
+    void fetchDailyChallengeLeaderboard(selectedDailyDate, LEADERBOARD_LIMIT).then((list) => {
+      if (!cancelled) {
+        setDailyRows(dailyRowsToView(list))
+        setLoadingDaily(false)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedDailyDate])
+
+  useEffect(() => {
+    if (tab !== 'daily') return
+    const tick = () => {
+      setDailyResetLabel(formatDailyChallengeResetCountdown(msUntilDailyChallengeReset()))
+    }
+    tick()
+    const id = window.setInterval(tick, 1000)
+    return () => window.clearInterval(id)
+  }, [tab])
+
+  const rows = tab === 'solo' ? soloRows : dailyRows
+  const loading = tab === 'solo' ? loadingSolo : loadingDaily
   const showEmpty = !loading && rows.length === 0
+
+  const hint = useMemo(() => {
+    if (tab === 'solo') {
+      return 'Classic · 5 rounds · 1 min per round'
+    }
+    const rules = `${DAILY_CHALLENGE_GAME_MODE} · ${formatRoundsLabel(DAILY_CHALLENGE_ROUNDS)} · ${formatTimeLabel(DAILY_CHALLENGE_TIME_MINUTES)}`
+    if (selectedDailyDate === todayChallengeDate) {
+      return `${rules} · Resets in ${dailyResetLabel}`
+    }
+    return `${rules} · ${formatChallengeDateLabel(selectedDailyDate)}`
+  }, [dailyResetLabel, selectedDailyDate, tab, todayChallengeDate])
+
+  function handleSelectDailyDate(dateKey: string) {
+    setSelectedDailyDate(dateKey)
+    const parts = parseChallengeDateKey(dateKey)
+    if (parts) {
+      setCalendarViewYear(parts.year)
+      setCalendarViewMonth(parts.month)
+    }
+    setDailyCalendarOpen(false)
+  }
 
   return (
     <main className="screen screen--leaderboard screen--with-nav">
@@ -45,19 +151,79 @@ export function LeaderboardPage() {
       />
 
       <div className="leaderboard-body">
-        <header className="leaderboard-head">
-          <div className="leaderboard-head__titles">
-            <p className="leaderboard-label">Solo Play</p>
-            <p className="leaderboard-head__hint">Classic · 5 rounds · 1 min per round</p>
-          </div>
+        <div
+          className="segment leaderboard-tabs"
+          role="tablist"
+          aria-label="Leaderboard type"
+        >
           <button
             type="button"
-            className="leaderboard-season-info"
-            onClick={() => setSeasonInfoOpen(true)}
+            role="tab"
+            aria-selected={tab === 'solo'}
+            className={`segment__btn${tab === 'solo' ? ' segment__btn--active' : ''}`}
+            onClick={() => {
+              setTab('solo')
+              setDailyCalendarOpen(false)
+            }}
           >
-            Season Info
+            Solo Play
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'daily'}
+            className={`segment__btn${tab === 'daily' ? ' segment__btn--active' : ''}`}
+            onClick={() => {
+              setTab('daily')
+            }}
+          >
+            Daily
+          </button>
+        </div>
+
+        <header className="leaderboard-head">
+          <div className="leaderboard-head__titles">
+            <p className="leaderboard-label">{tab === 'solo' ? 'Solo Play' : 'Daily Challenge'}</p>
+            <p className="leaderboard-head__hint">{hint}</p>
+          </div>
+          {tab === 'solo' ? (
+            <button
+              type="button"
+              className="leaderboard-season-info"
+              onClick={() => setSeasonInfoOpen(true)}
+            >
+              Season Info
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`leaderboard-date-toggle${dailyCalendarOpen ? ' leaderboard-date-toggle--open' : ''}${selectedDailyDate !== todayChallengeDate ? ' leaderboard-date-toggle--past' : ''}`}
+              aria-label="Choose challenge date"
+              aria-expanded={dailyCalendarOpen}
+              onClick={() => setDailyCalendarOpen((open) => !open)}
+            >
+              <Calendar size={17} strokeWidth={2} aria-hidden />
+            </button>
+          )}
         </header>
+
+        {tab === 'daily' ? (
+          <div
+            className={`daily-cal-wrap${dailyCalendarOpen ? ' daily-cal-wrap--open' : ''}`}
+            aria-hidden={!dailyCalendarOpen}
+          >
+            <DailyChallengeDateCalendar
+              selectedDateKey={selectedDailyDate}
+              onSelectDate={handleSelectDailyDate}
+              viewYear={calendarViewYear}
+              viewMonth={calendarViewMonth}
+              onViewMonthChange={(year, month) => {
+                setCalendarViewYear(year)
+                setCalendarViewMonth(month)
+              }}
+            />
+          </div>
+        ) : null}
 
         {loading ? (
           <div className="leaderboard-loading" role="status">
@@ -71,9 +237,13 @@ export function LeaderboardPage() {
             </span>
             <p className="leaderboard-coming-soon__title">No scores yet</p>
             <p className="leaderboard-coming-soon__text">
-              {isSupabaseConfigured
-                ? 'Be the first to post a solo run from the home screen.'
-                : 'Connect Supabase to enable the solo leaderboard.'}
+              {!isSupabaseConfigured
+                ? 'Connect Supabase to enable leaderboards.'
+                : tab === 'solo'
+                  ? 'Be the first to post a solo run from the home screen.'
+                  : selectedDailyDate === todayChallengeDate
+                    ? 'Be the first to finish today’s daily challenge.'
+                    : 'No one scored on this day.'}
             </p>
           </div>
         ) : (
@@ -129,7 +299,7 @@ export function LeaderboardPage() {
                   </div>
 
                   <span className="leaderboard-row__score">
-                    {row.bestScore.toLocaleString()}
+                    {row.score.toLocaleString()}
                     <span className="leaderboard-row__score-suffix"> pts</span>
                   </span>
                 </li>

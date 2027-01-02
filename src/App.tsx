@@ -19,6 +19,7 @@ import { FeedbackPage } from './pages/FeedbackPage'
 import { FeedbackInboxPage } from './pages/FeedbackInboxPage'
 import { SignUpPage } from './pages/SignUpPage'
 import { SoloPage } from './pages/SoloPage'
+import { DailyChallengePage } from './pages/DailyChallengePage'
 import { GamePage } from './pages/GamePage'
 import { loadActiveGame, type GameNavigationState } from './utils/game'
 
@@ -54,6 +55,7 @@ export default function App() {
               <Route path="/profile/feedback" element={<FeedbackPage />} />
               <Route path="/profile/feedback/inbox" element={<FeedbackInboxPage />} />
               <Route path="/solo" element={<SoloPage />} />
+              <Route path="/daily" element={<DailyChallengePage />} />
               <Route path="/vs" element={<RankedMatchPage />} />
               <Route path="/vs/queue" element={<VsQueuePage />} />
             </Route>

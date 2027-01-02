@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Users, Link2, ChevronRight, UserRound, Swords } from 'lucide-react'
+import { Users, Link2, ChevronRight, UserRound, Swords, CalendarDays } from 'lucide-react'
 import { ResumeGameModal } from '../components/ResumeGameModal'
 import { useAuth } from '../contexts/AuthContext'
 import { isRegisteredUser } from '../utils/auth'
@@ -211,6 +211,27 @@ export function HomePage() {
         />
 
         <div className="menu-list home-menu">
+          <button
+            type="button"
+            className="menu-card menu-card--home"
+            onClick={() => {
+              if (!isRegisteredUser(user)) {
+                navigate('/profile/sign-up', { state: { from: '/daily' } })
+                return
+              }
+              navigate('/daily')
+            }}
+          >
+            <span className="menu-card__icon menu-card__icon--mint">
+              <CalendarDays size={22} strokeWidth={2} />
+            </span>
+            <span className="menu-card__body">
+              <p className="menu-card__title">Daily Challenge</p>
+              <p className="menu-card__desc">5 rounds · one try per day</p>
+            </span>
+            <ChevronRight className="menu-card__chevron" size={20} strokeWidth={2} />
+          </button>
+
           <button
             type="button"
             className="menu-card menu-card--home"

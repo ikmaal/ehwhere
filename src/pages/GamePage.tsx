@@ -60,6 +60,11 @@ import { lobbyRoomToNavigation } from '../utils/lobbyApi'
 import { isInsideSingaporePlayArea } from '../utils/singaporeBoundary'
 import { recordFinishedLobbyGame } from '../utils/gameHistoryApi'
 import { submitSoloLeaderboardScore } from '../utils/soloLeaderboardApi'
+import {
+  getDailyChallengeDateKey,
+  markDailyChallengePlayedLocal,
+} from '../utils/dailyChallenge'
+import { submitDailyChallengeScore } from '../utils/dailyChallengeApi'
 import { roundScoreComment } from '../utils/roundComments'
 import { clearActiveLobby, saveActiveLobby } from '../utils/lobby'
 import { useRankedPauseOnAppBackground } from '../hooks/useRankedPauseOnAppBackground'
@@ -152,6 +157,7 @@ export function GamePage() {
   const roundIndexRef = useRef(roundIndex)
   const historyRecordedRef = useRef(false)
   const soloScoreRecordedRef = useRef(false)
+  const dailyScoreRecordedRef = useRef(false)
   const vsEloAppliedRef = useRef(false)
   const configRef = useRef(config)
   const phaseRef = useRef(phase)
@@ -418,6 +424,30 @@ export function GamePage() {
   }, [config?.soloRanked, isMultiplayer, phase, results, totalScore, user])
 
   useEffect(() => {
+    if (isMultiplayer || phase !== 'finished' || !config?.dailyChallenge) return
+    if (!user || !isRegisteredUser(user)) return
+    if (dailyScoreRecordedRef.current) return
+    dailyScoreRecordedRef.current = true
+
+    const challengeDate = config.dailyChallengeDate ?? getDailyChallengeDateKey()
+
+    if (!isSupabaseConfigured) {
+      markDailyChallengePlayedLocal(challengeDate)
+      return
+    }
+
+    void submitDailyChallengeScore(
+      getDisplayName(user),
+      totalScore,
+      getAvatarUrl(user),
+      challengeDate,
+    ).then(({ error }) => {
+      if (error) setSyncError(error)
+      else markDailyChallengePlayedLocal(challengeDate)
+    })
+  }, [config?.dailyChallenge, config?.dailyChallengeDate, isMultiplayer, phase, totalScore, user])
+
+  useEffect(() => {
     if (!isMultiplayer || phase !== 'finished' || !config?.code) return
     const lobbyCode = config.code
     void fetchGameLeaderboard(lobbyCode).then((board) => {
@@ -535,10 +565,6 @@ export function GamePage() {
       void fetchLobbyMembers(config.code!).then(setLobbyMembers)
     })
   }, [config?.code, isMultiplayer, myMember?.rejoinFromRound, roundIndex, user])
-
-  if (!config || totalRounds === 0) {
-    return <Navigate to={config?.soloRanked ? '/solo' : '/create-lobby'} replace />
-  }
 
   const minutes = Math.floor(timeLeft / 60)
   const seconds = String(timeLeft % 60).padStart(2, '0')
@@ -661,6 +687,13 @@ export function GamePage() {
       user ? lobbyMembers.find((member) => member.userId !== user.id) : undefined,
     [lobbyMembers, user],
   )
+
+  if (!config || totalRounds === 0) {
+    if (config?.dailyChallenge) {
+      return <Navigate to="/daily" replace />
+    }
+    return <Navigate to={config?.soloRanked ? '/solo' : '/create-lobby'} replace />
+  }
 
   async function handleRankedResume() {
     if (!config?.code || vsPauseActionPending) return
@@ -985,6 +1018,17 @@ export function GamePage() {
                 }}
               >
                 Back to lobby
+              </button>
+            ) : config?.dailyChallenge ? (
+              <button
+                type="button"
+                className="game-finish__btn"
+                onClick={() => {
+                  clearActiveGame()
+                  navigate('/daily')
+                }}
+              >
+                Daily Challenge
               </button>
             ) : config?.soloRanked ? (
               <button
