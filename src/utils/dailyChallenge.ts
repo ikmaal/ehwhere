@@ -3,7 +3,7 @@ import { CURATED_PLAY_LOCATIONS } from './gameLocations'
 import type { SingaporeLocation } from '../data/singaporeLocations'
 
 export const DAILY_CHALLENGE_ROUNDS = 5
-export const DAILY_CHALLENGE_TIME_MINUTES = 3
+export const DAILY_CHALLENGE_TIME_MINUTES = 1
 export const DAILY_CHALLENGE_GAME_MODE = 'Classic'
 
 const DAILY_SEED_PREFIX = 'ehwhere-daily:'

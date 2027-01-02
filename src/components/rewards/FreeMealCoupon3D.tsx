@@ -111,8 +111,8 @@ export function FreeMealCoupon3D({ recipientName, couponCode }: FreeMealCoupon3D
                 className="meal-coupon__logo"
                 src={brandLogoUrl}
                 alt=""
-                width={28}
-                height={28}
+                width={32}
+                height={32}
                 decoding="async"
               />
               <span className="meal-coupon__badge">Season 1</span>

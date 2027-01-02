@@ -6118,6 +6118,237 @@
   color: #9aa3af;
 }
 
+.inbox-messages-card {
+  border: 1px solid #e8eaed;
+  border-radius: 16px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.inbox-messages-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-message-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 14px 14px 16px;
+  border: none;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.inbox-message-row:active {
+  background: #f8f9fb;
+}
+
+.inbox-message-row__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  border-radius: 12px;
+  background: #e4f4e8;
+  color: #2d6b3f;
+}
+
+.inbox-message-row__content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inbox-message-row__title {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 15px;
+  font-weight: 700;
+  color: #1a1c1f;
+}
+
+.inbox-message-row__preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #9aa3af;
+}
+
+.inbox-message-row__chevron {
+  flex-shrink: 0;
+  margin-top: 10px;
+  color: #c4c9d0;
+}
+
+.inbox-body--message-detail {
+  padding-bottom: 16px;
+}
+
+.inbox-message {
+  padding: 20px 18px 18px;
+  border-radius: 18px;
+  border: 1px solid #e8eaed;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.inbox-message__head {
+  margin-bottom: 14px;
+}
+
+.inbox-message__eyebrow {
+  margin: 0 0 6px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1e3a5f;
+}
+
+.inbox-message__title {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: #1a1c1f;
+}
+
+.inbox-message__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.inbox-message__paragraph {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: #4b5563;
+}
+
+.inbox-message__prizes {
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  background: #f6f8fb;
+  border: 1px solid #eceff4;
+}
+
+.inbox-message__prizes-heading {
+  margin: 0 0 10px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.inbox-message__prize-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inbox-message__prize {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e8eaed;
+}
+
+.inbox-message__prize-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.inbox-message__prize-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #eef4ff;
+  color: #1e3a5f;
+}
+
+.inbox-message__prize-text {
+  min-width: 0;
+}
+
+.inbox-message__prize-title {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  color: #1a1c1f;
+}
+
+.inbox-message__prize-subtitle {
+  margin: 2px 0 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  color: #9aa3af;
+}
+
+.inbox-message__prize-btn {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 999px;
+  background: #e8eef5;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  color: #1e3a5f;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.inbox-message__prize-btn:active {
+  background: #dce4ee;
+}
+
+.inbox-message__signoff {
+  margin: 14px 0 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: #9aa3af;
+}
+
 .inbox-rewards-card {
   border: 1px solid #e8eaed;
   border-radius: 16px;
@@ -6330,12 +6561,13 @@
 }
 
 .meal-coupon__logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  object-fit: cover;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  object-fit: contain;
   flex-shrink: 0;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  background: #ffffff;
 }
 
 .meal-coupon__badge {

@@ -1,19 +1,25 @@
+import { Loader2 } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { FreeMealCoupon3D } from '../components/rewards/FreeMealCoupon3D'
 import { SettingsSubheader } from '../components/SettingsSubheader'
 import { useAuth } from '../contexts/AuthContext'
+import { useSeason1WinnerUserId } from '../hooks/useSeason1WinnerUserId'
 import { isGuestUser } from '../utils/auth'
 import { getSeason1MealCouponRewardForUser } from '../utils/inboxRewards'
 
 export function FreeMealCouponRewardPage() {
   const navigate = useNavigate()
   const { user, loading } = useAuth()
-  const reward = user ? getSeason1MealCouponRewardForUser(user) : null
+  const { winnerUserId, loading: winnerLoading } = useSeason1WinnerUserId()
+  const reward = user ? getSeason1MealCouponRewardForUser(user, winnerUserId) : null
 
-  if (loading) {
+  if (loading || winnerLoading) {
     return (
       <main className="screen screen--profile-inbox screen--profile-inbox-loading screen--with-nav">
-        <p className="profile-loading-text">Loading…</p>
+        <p className="profile-loading-text">
+          <Loader2 size={22} className="feedback-inbox-loading__icon" aria-hidden />
+          Loading…
+        </p>
       </main>
     )
   }
