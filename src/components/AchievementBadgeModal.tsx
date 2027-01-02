@@ -1,4 +1,5 @@
 import { useEffect, useId } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import type { AchievementDefinition } from '../data/achievements'
 
@@ -26,7 +27,7 @@ export function AchievementBadgeModal({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [onClose])
 
-  return (
+  return createPortal(
     <div
       className="achievement-badge-modal__backdrop"
       role="presentation"
@@ -77,6 +78,7 @@ export function AchievementBadgeModal({
           </p>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

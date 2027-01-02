@@ -119,16 +119,20 @@ export function LeaderboardPage() {
   const loading = tab === 'solo' ? loadingSolo : loadingDaily
   const showEmpty = !loading && rows.length === 0
 
-  const hint = useMemo(() => {
-    if (tab === 'solo') {
-      return 'Classic · 5 rounds · 1 min per round'
-    }
-    const rules = `${DAILY_CHALLENGE_GAME_MODE} · ${formatRoundsLabel(DAILY_CHALLENGE_ROUNDS)} · ${formatTimeLabel(DAILY_CHALLENGE_TIME_MINUTES)}`
+  const soloHint = 'Classic · 5 rounds · 1 min per round'
+
+  const dailyRulesHint = useMemo(
+    () =>
+      `${DAILY_CHALLENGE_GAME_MODE} · ${formatRoundsLabel(DAILY_CHALLENGE_ROUNDS)} · ${formatTimeLabel(DAILY_CHALLENGE_TIME_MINUTES)}`,
+    [],
+  )
+
+  const dailySecondaryHint = useMemo(() => {
     if (selectedDailyDate === todayChallengeDate) {
-      return `${rules} · Resets in ${dailyResetLabel}`
+      return `Resets in ${dailyResetLabel}`
     }
-    return `${rules} · ${formatChallengeDateLabel(selectedDailyDate)}`
-  }, [dailyResetLabel, selectedDailyDate, tab, todayChallengeDate])
+    return formatChallengeDateLabel(selectedDailyDate)
+  }, [dailyResetLabel, selectedDailyDate, todayChallengeDate])
 
   function handleSelectDailyDate(dateKey: string) {
     setSelectedDailyDate(dateKey)
@@ -184,7 +188,16 @@ export function LeaderboardPage() {
         <header className="leaderboard-head">
           <div className="leaderboard-head__titles">
             <p className="leaderboard-label">{tab === 'solo' ? 'Solo Play' : 'Daily Challenge'}</p>
-            <p className="leaderboard-head__hint">{hint}</p>
+            {tab === 'solo' ? (
+              <p className="leaderboard-head__hint">{soloHint}</p>
+            ) : (
+              <>
+                <p className="leaderboard-head__hint">{dailyRulesHint}</p>
+                <p className="leaderboard-head__hint leaderboard-head__hint--secondary">
+                  {dailySecondaryHint}
+                </p>
+              </>
+            )}
           </div>
           {tab === 'solo' ? (
             <button

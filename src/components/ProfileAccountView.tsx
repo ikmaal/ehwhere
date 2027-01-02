@@ -68,10 +68,12 @@ export function ProfileAccountView() {
             <Crown className="profile-crown" size={22} strokeWidth={2} fill="currentColor" />
           )}
         </div>
-        <div className="profile-badge">
-          <MapPin className="profile-badge__pin" size={14} strokeWidth={2} />
-          <span>{guest ? 'Guest player' : 'Singapore Explorer'}</span>
-        </div>
+        {guest ? (
+          <div className="profile-badge">
+            <MapPin className="profile-badge__pin" size={14} strokeWidth={2} />
+            <span>Guest player</span>
+          </div>
+        ) : null}
 
         {guest ? null : (
           <>
