@@ -23,7 +23,7 @@ import {
 import { saveActiveGame, type GameNavigationState } from '../utils/game'
 import { formatRoundsLabel, formatTimeLabel } from '../utils/lobby'
 
-const dailyHeroUrl = `${import.meta.env.BASE_URL}ehwhere_leaderboard.jpg`
+const dailyHeroUrl = `${import.meta.env.BASE_URL}ehwhere_daily.jpg`
 const brandIconUrl = `${import.meta.env.BASE_URL}ehwhere_icon.jpg`
 
 export function DailyChallengePage() {
