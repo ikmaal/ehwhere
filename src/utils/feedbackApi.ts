@@ -1,6 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
-import { isFeedbackAdminEmail } from '../config/feedbackAdmin'
+import { isFeedbackAdminUser } from '../config/feedbackAdmin'
 import { getDisplayName } from './auth'
 
 export const FEEDBACK_BUCKET = 'feedback'
@@ -155,5 +155,5 @@ export async function signedFeedbackImageUrl(
 }
 
 export function canViewFeedbackInbox(user: User | null | undefined): boolean {
-  return isFeedbackAdminEmail(user?.email)
+  return isFeedbackAdminUser(user)
 }

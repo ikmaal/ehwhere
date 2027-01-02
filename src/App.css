@@ -53,7 +53,8 @@
   overflow: hidden;
 }
 
-.phone__scroll > .screen.screen--profile-settings {
+.phone__scroll > .screen.screen--profile-settings,
+.phone__scroll > .screen.screen--profile-inbox {
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -67,7 +68,7 @@
   min-height: 0;
 }
 
-.screen--with-nav:not(.screen--home):not(.screen--leaderboard):not(.screen--create-lobby):not(.screen--solo):not(.screen--daily):not(.screen--ranked):not(.screen--ranked-finding):not(.screen--lobby):not(.screen--join-lobby):not(.screen--sign-in):not(.screen--sign-up):not(.screen--profile-account):not(.screen--profile-settings) {
+.screen--with-nav:not(.screen--home):not(.screen--leaderboard):not(.screen--create-lobby):not(.screen--solo):not(.screen--daily):not(.screen--ranked):not(.screen--ranked-finding):not(.screen--lobby):not(.screen--join-lobby):not(.screen--sign-in):not(.screen--sign-up):not(.screen--profile-account):not(.screen--profile-settings):not(.screen--profile-inbox) {
   padding-bottom: 100px;
 }
 
@@ -3935,7 +3936,8 @@
 }
 
 .phone:has(.screen--profile-account),
-.phone:has(.screen--profile-settings) {
+.phone:has(.screen--profile-settings),
+.phone:has(.screen--profile-inbox) {
   background: #f3f5f8;
 }
 
@@ -3993,6 +3995,13 @@
   padding: 10px 16px 0;
 }
 
+.profile-topbar__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
 .profile-topbar__btn {
   width: 40px;
   height: 40px;
@@ -4004,6 +4013,7 @@
   justify-content: center;
   color: #2a2f38;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .profile-sheet {
@@ -6025,6 +6035,461 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.screen--profile-inbox {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 0 0 108px;
+  box-sizing: border-box;
+  background: #f3f5f8;
+}
+
+.screen--profile-inbox-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inbox-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 16px 0;
+}
+
+.inbox-tabs {
+  margin-bottom: 16px;
+}
+
+.inbox-panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.inbox-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: min(52vh, 360px);
+  margin: 0;
+  padding: 28px 20px 32px;
+  border-radius: 18px;
+  border: 1px solid #e8eaed;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  text-align: center;
+}
+
+.inbox-empty__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: #f3f5f8;
+  color: #8b939e;
+}
+
+.inbox-empty__title {
+  margin: 4px 0 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #1a1c1f;
+}
+
+.inbox-empty__text {
+  margin: 0;
+  max-width: 280px;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #9aa3af;
+}
+
+.inbox-rewards-card {
+  border: 1px solid #e8eaed;
+  border-radius: 16px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.inbox-rewards-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-reward-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 14px 14px 16px;
+  border: none;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.inbox-reward-row:active {
+  background: #f8f9fb;
+}
+
+.inbox-reward-row__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #eef4ff;
+  color: #1e3a5f;
+}
+
+.inbox-reward-row__content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inbox-reward-row__title {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 15px;
+  font-weight: 700;
+  color: #1a1c1f;
+}
+
+.inbox-reward-row__hint {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  color: #9aa3af;
+}
+
+.inbox-reward-row__chevron {
+  flex-shrink: 0;
+  color: #c4c9d0;
+}
+
+.screen--coupon-reward {
+  min-height: 100%;
+}
+
+.screen--coupon-reward .coupon-reward-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  width: 100%;
+  padding: 8px 16px 24px;
+  box-sizing: border-box;
+}
+
+.screen--coupon-reward .meal-coupon-scene {
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.meal-coupon-scene {
+  perspective: 1200px;
+  width: 100%;
+  padding: 8px 4px 20px;
+  touch-action: none;
+  user-select: none;
+}
+
+.meal-coupon {
+  position: relative;
+  width: min(100%, 380px);
+  margin: 0 auto;
+  border-radius: 16px;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  will-change: transform;
+  cursor: grab;
+  box-shadow:
+    0 20px 36px rgba(30, 58, 95, 0.14),
+    0 4px 12px rgba(15, 23, 42, 0.07);
+}
+
+.meal-coupon:active {
+  cursor: grabbing;
+}
+
+.meal-coupon__holo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 0.12s ease;
+}
+
+.meal-coupon__holo--rainbow {
+  mix-blend-mode: color-dodge;
+  opacity: 0.7;
+}
+
+.meal-coupon__holo--sparkle {
+  opacity: 0.4;
+  mix-blend-mode: overlay;
+  background-image:
+    repeating-linear-gradient(
+      108deg,
+      transparent 0,
+      transparent 7px,
+      rgba(255, 255, 255, 0.22) 7px,
+      rgba(255, 255, 255, 0.22) 8px
+    ),
+    repeating-linear-gradient(
+      -18deg,
+      transparent 0,
+      transparent 11px,
+      rgba(255, 255, 255, 0.1) 11px,
+      rgba(255, 255, 255, 0.1) 12px
+    );
+  background-size: 220% 220%;
+}
+
+.meal-coupon__holo--sheen {
+  mix-blend-mode: soft-light;
+  opacity: 0.95;
+}
+
+.meal-coupon__inner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(30, 58, 95, 0.12);
+  background: linear-gradient(118deg, #f8f9fc 0%, #ffffff 45%, #eef3fa 100%);
+}
+
+.meal-coupon__inner--ticket {
+  display: flex;
+  align-items: stretch;
+  min-height: 168px;
+}
+
+.meal-coupon__notch {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f3f5f8;
+  transform: translateY(-50%);
+  box-shadow: inset 0 0 0 1px rgba(30, 58, 95, 0.06);
+}
+
+.meal-coupon__notch--left {
+  left: -7px;
+}
+
+.meal-coupon__notch--right {
+  right: -7px;
+}
+
+.meal-coupon__main {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 14px 12px 14px 16px;
+}
+
+.meal-coupon__main-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.meal-coupon__logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+}
+
+.meal-coupon__badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e8eef5;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #1e3a5f;
+}
+
+.meal-coupon__title {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: #1a1c1f;
+}
+
+.meal-coupon__subtitle {
+  margin: 4px 0 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #6b7280;
+}
+
+.meal-coupon__budget {
+  margin: 8px 0 0;
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #4b5563;
+}
+
+.meal-coupon__budget-amount {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #e8f5ec 0%, #dff0ff 100%);
+  font-weight: 800;
+  color: #1e3a5f;
+  letter-spacing: -0.02em;
+}
+
+.meal-coupon__recipient {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 10px;
+}
+
+.meal-coupon__recipient-label {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9aa3af;
+}
+
+.meal-coupon__recipient-name {
+  font-family: 'Plus Jakarta Sans', var(--font);
+  font-size: 13px;
+  font-weight: 800;
+  color: #1e3a5f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meal-coupon__divider {
+  position: relative;
+  flex: 0 0 12px;
+  border-left: 2px dashed #d4dae3;
+}
+
+.meal-coupon__divider-hole {
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #f3f5f8;
+  transform: translateX(-50%);
+}
+
+.meal-coupon__divider-hole--top {
+  top: -6px;
+}
+
+.meal-coupon__divider-hole--bottom {
+  bottom: -6px;
+}
+
+.meal-coupon__stub {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 118px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 6px;
+  background: rgba(243, 245, 248, 0.55);
+}
+
+.meal-coupon__barcode-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 102px;
+  flex-shrink: 0;
+}
+
+.meal-coupon__barcode {
+  display: block;
+  flex-shrink: 0;
+  width: 100px;
+  max-width: 100px;
+  height: auto;
+  transform: rotate(90deg);
+}
+
+.meal-coupon__code-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 102px;
+  flex-shrink: 0;
+}
+
+.meal-coupon__code {
+  margin: 0;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 6px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: #5c6370;
+  white-space: nowrap;
+  transform: rotate(90deg);
 }
 
 .settings-header {

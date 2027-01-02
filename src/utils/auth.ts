@@ -8,6 +8,26 @@ export function isGuestUser(user: User | null | undefined): boolean {
   return Boolean(user?.is_anonymous === true)
 }
 
+/** All emails Supabase associates with the signed-in user (top-level + identities). */
+export function getAuthUserEmails(user: User): string[] {
+  const emails = new Set<string>()
+  const add = (value: string | null | undefined) => {
+    if (!value?.includes('@')) return
+    emails.add(value.trim().toLowerCase())
+  }
+
+  add(user.email)
+  const meta = user.user_metadata as { email?: string } | undefined
+  add(meta?.email)
+
+  for (const identity of user.identities ?? []) {
+    const data = identity.identity_data as { email?: string } | undefined
+    add(data?.email)
+  }
+
+  return [...emails]
+}
+
 export function getDisplayName(user: User): string {
   const meta = user.user_metadata as { display_name?: string; full_name?: string } | undefined
   const fromMeta = meta?.display_name?.trim() || meta?.full_name?.trim()

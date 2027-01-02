@@ -24,7 +24,11 @@ export function SettingsSubheader({
       >
         <ChevronLeft size={22} strokeWidth={2} />
       </button>
-      <h1 className="settings-header__title">{title}</h1>
+      {title ? (
+        <h1 className="settings-header__title">{title}</h1>
+      ) : (
+        <span className="settings-header__title" aria-hidden />
+      )}
       {trailing ?? <span className="settings-header__spacer" aria-hidden />}
     </header>
   )

@@ -17,6 +17,8 @@ import { ProfilePage } from './pages/ProfilePage'
 import { ProfileSettingsPage } from './pages/ProfileSettingsPage'
 import { FeedbackPage } from './pages/FeedbackPage'
 import { FeedbackInboxPage } from './pages/FeedbackInboxPage'
+import { InboxPage } from './pages/InboxPage'
+import { FreeMealCouponRewardPage } from './pages/FreeMealCouponRewardPage'
 import { SignUpPage } from './pages/SignUpPage'
 import { SoloPage } from './pages/SoloPage'
 import { DailyChallengePage } from './pages/DailyChallengePage'
@@ -52,6 +54,11 @@ export default function App() {
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/profile/settings" element={<ProfileSettingsPage />} />
+              <Route path="/profile/inbox" element={<InboxPage />} />
+              <Route
+                path="/profile/inbox/rewards/season1-meal"
+                element={<FreeMealCouponRewardPage />}
+              />
               <Route path="/profile/feedback" element={<FeedbackPage />} />
               <Route path="/profile/feedback/inbox" element={<FeedbackInboxPage />} />
               <Route path="/solo" element={<SoloPage />} />

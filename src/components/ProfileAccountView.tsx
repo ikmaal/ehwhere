@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, Settings, Crown, MapPin, LogOut } from 'lucide-react'
+import { ChevronLeft, Inbox, Settings, Crown, MapPin, LogOut } from 'lucide-react'
 import { ProfileAchievementsSection } from './ProfileAchievementsSection'
 import { ProfileStatsSection } from './ProfileStatsSection'
 import { UserAvatar } from './UserAvatar'
@@ -31,14 +31,24 @@ export function ProfileAccountView() {
             <ChevronLeft size={22} strokeWidth={2} />
           </button>
           {guest ? null : (
-            <button
-              type="button"
-              className="profile-topbar__btn"
-              aria-label="Settings"
-              onClick={() => navigate('/profile/settings')}
-            >
-              <Settings size={18} strokeWidth={2} />
-            </button>
+            <div className="profile-topbar__actions">
+              <button
+                type="button"
+                className="profile-topbar__btn"
+                aria-label="Settings"
+                onClick={() => navigate('/profile/settings')}
+              >
+                <Settings size={18} strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                className="profile-topbar__btn"
+                aria-label="Inbox"
+                onClick={() => navigate('/profile/inbox')}
+              >
+                <Inbox size={18} strokeWidth={2} />
+              </button>
+            </div>
           )}
         </header>
         </div>
